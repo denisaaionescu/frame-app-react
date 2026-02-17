@@ -3,3 +3,5 @@ uvicorn[standard]
 pillow
 spidev
 python-multipart
+python-dotenv
+numpy

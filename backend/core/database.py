@@ -2,9 +2,11 @@
 import json
 import os
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Union, BinaryIO, Optional
 from datetime import datetime
 from dotenv import load_dotenv
+from fastapi import UploadFile
+from io import BytesIO
 
 load_dotenv()
 
@@ -16,6 +18,7 @@ METADATA_FILE = DATA_DIR / "metadata.json"
 
 # Ensure directories exist
 PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+
 
 
 def load_json(filepath: Path, default: Any) -> Any:
@@ -57,13 +60,42 @@ def save_metadata(metadata: Dict[str, List[Dict]]) -> None:
     save_json(METADATA_FILE, metadata)
 
 
-def add_photo(filename: str, favorite: bool = False) -> None:
-    """Add photo to metadata."""
+async def add_photo(file: Union[UploadFile, BytesIO], gallery_name: str, style: str, filename: Optional[str] = None) -> None:
+    """Add photo to gallery and metadata."""
+    # Handle filename
+    if filename is None:
+        if isinstance(file, UploadFile):
+            filename = file.filename
+        else:
+            raise ValueError("Filename must be provided for BytesIO objects")
+    
+    gallery_path = PHOTOS_DIR / gallery_name
+    if not gallery_path.exists() or not gallery_path.is_dir():
+        raise FileNotFoundError("Gallery not found")
+    
+    # Save uploaded file to the gallery's specific style directory
+    style_path = gallery_path / style
+    style_path.mkdir(parents=True, exist_ok=True)
+    
+    if filename is None:
+        raise ValueError("Invalid filename")
+    
+    file_path = style_path / filename
+    with open(file_path, "wb") as buffer:
+        # Handle both UploadFile and BytesIO
+        if isinstance(file, UploadFile):
+            content = await file.read()  # Use async read for UploadFile
+        else:
+            content = file.read()  # Synchronous read for BytesIO
+        buffer.write(content)
+
+    
     metadata = get_metadata()
     metadata["photos"].append({
         "filename": filename,
-        "uploaded": datetime.now().isoformat(),
-        "favorite": favorite
+        "gallery": gallery_name,
+        "style": style,
+        "uploaded": datetime.now().isoformat()
     })
     save_metadata(metadata)
 
@@ -75,14 +107,21 @@ def remove_photo(filename: str) -> None:
     save_metadata(metadata)
 
 
-def get_photo_path(filename: str) -> Path:
+def get_photo_path(gallery_name: str, style: str, filename: str) -> Path:
     """Get full path to a photo."""
-    return PHOTOS_DIR / filename
+    return PHOTOS_DIR / gallery_name / style / filename
 
 
-def list_photos() -> List[Dict[str, Any]]:
-    """List all photos with metadata."""
-    return get_metadata()["photos"]
+def list_photos_in_gallery(gallery_name: str) -> List[Dict[str, Any]]:
+    """List all photos with metadata for a specific gallery."""
+    gallery_path = PHOTOS_DIR / gallery_name
+    if not gallery_path.exists() or not gallery_path.is_dir():
+        raise FileNotFoundError("Gallery not found")
+    
+    photos = get_metadata()["photos"]
+    photos_in_gallery = [p for p in photos if p["gallery"] == gallery_name]
+    
+    return photos_in_gallery
 
 
 def get_all_galleries() -> List[str]:

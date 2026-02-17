@@ -1,11 +1,11 @@
 """FastAPI entry point & React routing."""
 
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from core import database
+from core import database, image_processor
 
 app = FastAPI(title="eInk Frame API", version="1.0.0")
 
@@ -47,6 +47,10 @@ def health():
     return {"status": "ok"}
 
 
+# ============================================================================
+# Gallery Management API
+# ============================================================================
+
 @app.get("/api/get_galleries")
 def get_galleries():
     try:
@@ -85,24 +89,38 @@ def rename_gallery(gallery_name: str, new_name: str):
         raise HTTPException(status_code=400, detail="New gallery name already exists")
 
 
-@app.get("/api/photos/{gallery_name}/{style}")
-def get_photo_filenames(gallery_name: str, style: str):
-    gallery_path = os.path.join("photos/", gallery_name)
-    if not os.path.exists(gallery_path) or not os.path.isdir(gallery_path):
+# ============================================================================
+# Photo Management API 
+# ============================================================================
+
+@app.get("/api/get_photos_list/{gallery_name}")
+def list_photos(gallery_name: str):
+    """List all photos with metadata for a specific gallery."""
+    try:
+        photos = database.list_photos_in_gallery(gallery_name)
+        return {"photos": photos}
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Gallery not found")
-    elif style not in ["blackwhite", "grayscale"]:
-        raise HTTPException(status_code=400, detail="Invalid style")
-
-    gallery_path = os.path.join(gallery_path, style)
-
-    if not os.path.exists(gallery_path) or not os.path.isdir(gallery_path):
-        raise HTTPException(status_code=404, detail="Style not found in gallery")
-
-    photos = []
-    for entry in os.listdir(gallery_path):
-        if os.path.isfile(os.path.join(gallery_path, entry)):
-            photos.append(entry)
-    return {"gallery": gallery_name, "style": style, "photos": photos}
+    
+@app.get("/api/get_photo/{gallery_name}/{style}/{filename}")
+def get_photo(gallery_name: str, style: str, filename: str):
+    """Get full path to a photo."""
+    try:
+        photo_path = database.get_photo_path(gallery_name, style, filename)
+        if not photo_path.exists():
+            raise HTTPException(status_code=404, detail="Photo not found")
+        return FileResponse(photo_path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Gallery or photo not found")
+    
+@app.post("/api/upload_photo/{gallery_name}")
+async def upload_photo(gallery_name: str, file: UploadFile):
+    """Upload a photo to a specific gallery."""
+    try:
+        await image_processor.add_photo_to_gallery(gallery_name, file)
+        return {"message": f"Photo '{file.filename}' uploaded to gallery '{gallery_name}' successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to upload photo: {str(e)}")
 
 
 # ============================================================================
