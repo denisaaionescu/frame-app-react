@@ -4,9 +4,12 @@ import os
 from pathlib import Path
 from typing import List, Dict, Any
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Use /app/data in Docker, ./data in local dev
-DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
+DATA_DIR = Path(os.getenv("DATA_DIR", "/"))
 PHOTOS_DIR = DATA_DIR / "photos"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 METADATA_FILE = DATA_DIR / "metadata.json"
@@ -80,3 +83,39 @@ def get_photo_path(filename: str) -> Path:
 def list_photos() -> List[Dict[str, Any]]:
     """List all photos with metadata."""
     return get_metadata()["photos"]
+
+
+def get_all_galleries() -> List[str]:
+    """Get list of all galleries."""
+    if not PHOTOS_DIR.exists():
+        raise FileNotFoundError("Photos directory not found")
+    return [entry.name for entry in PHOTOS_DIR.iterdir() if entry.is_dir()]
+
+def create_gallery(gallery_name: str) -> None:
+    """Create a new gallery."""
+    gallery_path = PHOTOS_DIR / gallery_name
+    if gallery_path.exists():
+        raise FileExistsError("Gallery already exists")
+    gallery_path.mkdir()
+
+def delete_gallery(gallery_name: str) -> None:
+    """Delete a gallery and its contents."""
+    gallery_path = PHOTOS_DIR / gallery_name
+    if not gallery_path.exists() or not gallery_path.is_dir():
+        raise FileNotFoundError("Gallery not found")
+    for item in gallery_path.iterdir():
+        if item.is_file():
+            item.unlink()
+        elif item.is_dir():
+            delete_gallery(item.name)  # Recursive delete for subdirectories
+    gallery_path.rmdir()
+
+def rename_gallery(old_name: str, new_name: str) -> None:
+    """Rename a gallery."""
+    old_path = PHOTOS_DIR / old_name
+    new_path = PHOTOS_DIR / new_name
+    if not old_path.exists() or not old_path.is_dir():
+        raise FileNotFoundError("Gallery not found")
+    if new_path.exists():
+        raise FileExistsError("New gallery name already exists")
+    old_path.rename(new_path)
