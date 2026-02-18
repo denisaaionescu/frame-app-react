@@ -1,7 +1,7 @@
 """Dithering & Spectra 6 logic."""
 from typing import Optional
 from fastapi import UploadFile
-from PIL import Image
+from PIL import Image, ImageEnhance
 from io import BytesIO
 import numpy as np
 from . import database
@@ -20,130 +20,44 @@ SPECTRA_6_PALETTE = [
 ]
 
 
-def find_closest_palette_color(pixel: tuple) -> tuple:
-    """Find the closest color in the Spectra 6 palette to the given RGB pixel."""
-    min_distance = float('inf')
-    closest_color = SPECTRA_6_PALETTE[0]
-    
-    for palette_color in SPECTRA_6_PALETTE:
-        # Calculate Euclidean distance in RGB space
-        distance = sum((p - c) ** 2 for p, c in zip(pixel, palette_color))
-        if distance < min_distance:
-            min_distance = distance
-            closest_color = palette_color
-    
-    return closest_color
-
-
-async def dither_photo(file: UploadFile) -> BytesIO:
+def dither_for_spectra6(input_image: Image.Image) -> Image.Image:
     """
-    Apply Floyd-Steinberg dithering to convert image to Spectra 6 color palette.
-    Optimized for ACeP (Advanced Color ePaper) displays.
-    
-    Args:
-        file: Uploaded image file
-    
-    Returns:
-        BytesIO object containing dithered PNG image
+    Converts a pre-cropped 800x480 RGB image into the 6-color Spectra 6 palette 
+    with extra saturation and contrast for e-ink.
     """
-    # Read file contents
-    contents = await file.read()
     
-    # Read the uploaded file into PIL Image from bytes
-    image = Image.open(BytesIO(contents))
-    
-    # Convert to RGB if needed (handles RGBA, P, grayscale, etc.)
-    if image.mode != 'RGB':
-        image = image.convert('RGB')
-    
-    # Convert to numpy array for efficient pixel manipulation
-    img_array = np.array(image, dtype=np.float32)
-    height, width = img_array.shape[:2]
-    
-    # Floyd-Steinberg dithering with Spectra 6 palette
-    for y in range(height):
-        for x in range(width):
-            old_pixel = tuple(img_array[y, x].astype(int))
-            new_pixel = find_closest_palette_color(old_pixel)
-            img_array[y, x] = new_pixel
-            
-            # Calculate quantization error
-            quant_error = img_array[y, x] - np.array(old_pixel, dtype=np.float32)
-            
-            # Distribute error to neighboring pixels (Floyd-Steinberg matrix)
-            if x + 1 < width:
-                img_array[y, x + 1] -= quant_error * 7/16
-            if y + 1 < height:
-                if x > 0:
-                    img_array[y + 1, x - 1] -= quant_error * 3/16
-                img_array[y + 1, x] -= quant_error * 5/16
-                if x + 1 < width:
-                    img_array[y + 1, x + 1] -= quant_error * 1/16
-    
-    # Convert back to PIL Image
-    img_array = np.clip(img_array, 0, 255).astype(np.uint8)
-    dithered = Image.fromarray(img_array, mode='RGB')
-    
-    # Save to BytesIO
-    output = BytesIO()
-    dithered.save(output, format='PNG', optimize=True)
-    output.seek(0)  # Reset pointer to beginning
-    
-    return output
+    # 1. Ensure input is in RGB mode
+    if input_image.mode != "RGB":
+        input_image = input_image.convert("RGB")
 
+    # --- ENHANCEMENT PIPELINE ---
+    # Boost Contrast: Makes blacks blacker and colors stand out (1.3 = +30%)
+    enhancer_con = ImageEnhance.Contrast(input_image)
+    input_image = enhancer_con.enhance(1.4) 
 
-def dither_photo_from_bytes(file_bytes: BytesIO) -> BytesIO:
-    """
-    Apply Floyd-Steinberg dithering to convert image to Spectra 6 color palette.
-    Works with BytesIO objects (synchronous).
+    # Boost Color (Saturation): E-ink needs "loud" colors to register them well
+    enhancer_col = ImageEnhance.Color(input_image)
+    input_image = enhancer_col.enhance(1.6) 
+    # ----------------------------
+
+    # 2. Define the official Spectra 6 palette colors (RGB)
+    palette_data = [
+        0, 0, 0,          # Black
+        255, 255, 255,    # White
+        0, 255, 0,        # Green
+        0, 0, 255,        # Blue
+        255, 0, 0,        # Red
+        255, 255, 0       # Yellow
+    ]
+    palette_data += [0] * (768 - len(palette_data))
     
-    Args:
-        file_bytes: BytesIO object containing image data
+    palette_image = Image.new('P', (1, 1))
+    palette_image.putpalette(palette_data)
     
-    Returns:
-        BytesIO object containing dithered PNG image
-    """
-    # Read the image from BytesIO
-    image = Image.open(file_bytes)
+    # 3. Apply Floyd-Steinberg dithering
+    dithered_image = input_image.quantize(palette=palette_image, dither=Image.Dither.FLOYDSTEINBERG)
     
-    # Convert to RGB if needed (handles RGBA, P, grayscale, etc.)
-    if image.mode != 'RGB':
-        image = image.convert('RGB')
-    
-    # Convert to numpy array for efficient pixel manipulation
-    img_array = np.array(image, dtype=np.float32)
-    height, width = img_array.shape[:2]
-    
-    # Floyd-Steinberg dithering with Spectra 6 palette
-    for y in range(height):
-        for x in range(width):
-            old_pixel = tuple(img_array[y, x].astype(int))
-            new_pixel = find_closest_palette_color(old_pixel)
-            img_array[y, x] = new_pixel
-            
-            # Calculate quantization error
-            quant_error = img_array[y, x] - np.array(old_pixel, dtype=np.float32)
-            
-            # Distribute error to neighboring pixels (Floyd-Steinberg matrix)
-            if x + 1 < width:
-                img_array[y, x + 1] -= quant_error * 7/16
-            if y + 1 < height:
-                if x > 0:
-                    img_array[y + 1, x - 1] -= quant_error * 3/16
-                img_array[y + 1, x] -= quant_error * 5/16
-                if x + 1 < width:
-                    img_array[y + 1, x + 1] -= quant_error * 1/16
-    
-    # Convert back to PIL Image
-    img_array = np.clip(img_array, 0, 255).astype(np.uint8)
-    dithered = Image.fromarray(img_array, mode='RGB')
-    
-    # Save to BytesIO
-    output = BytesIO()
-    dithered.save(output, format='PNG', optimize=True)
-    output.seek(0)  # Reset pointer to beginning
-    
-    return output
+    return dithered_image.convert("RGB")
 
 
 def resize_to_display(
@@ -215,12 +129,17 @@ async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None:
         
         # Create a new BytesIO from resized image for dithering
         resized_bytes.seek(0)  # Reset pointer
-        file_for_dithering = BytesIO(resized_bytes.read())
+        # file_for_dithering = BytesIO(resized_bytes.read())
+        file_for_dithering = Image.open(resized_bytes)  # Open as PIL Image for dithering function
         
         # Save dithered version (synchronous operation with BytesIO)
-        dithered_file = dither_photo_from_bytes(file_for_dithering)
+        # dithered_file = dither_photo_from_bytes(file_for_dithering)
+        dithered_file = dither_for_spectra6(file_for_dithering)
         base_name = original_filename.rsplit('.', 1)[0] if '.' in original_filename else original_filename
         dithered_filename = f"{base_name}.png"
-        await database.add_photo(dithered_file, gallery_name, style="frame", filename=dithered_filename)
+        dithered_bytes = BytesIO(dithered_file.tobytes())
+        dithered_file.save(dithered_bytes, format='PNG')
+        dithered_bytes.seek(0)
+        await database.add_photo(dithered_bytes, gallery_name, style="frame", filename=dithered_filename)
     except Exception as e:
         raise e
