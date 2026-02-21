@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from core import database, image_processor
 
 app = FastAPI(title="eInk Frame API", version="1.0.0")
@@ -48,11 +49,23 @@ def health():
 
 
 # ============================================================================
+# Request Body Models
+# ============================================================================
+
+class GalleryCreate(BaseModel):
+    name: str
+
+class GalleryRename(BaseModel):
+    new_name: str
+
+
+# ============================================================================
 # Gallery Management API
 # ============================================================================
 
-@app.get("/api/get_galleries")
+@app.get("/api/galleries")
 def get_galleries():
+    """List all galleries."""
     try:
         galleries = database.get_all_galleries()
         return {"galleries": galleries}
@@ -60,8 +73,9 @@ def get_galleries():
         raise HTTPException(status_code=404, detail="Photos directory not found")
 
 
-@app.post("/api/create_gallery/{gallery_name}")
+@app.post("/api/galleries/{gallery_name}/create")
 def create_gallery(gallery_name: str):
+    """Create a new gallery."""
     try:
         database.create_gallery(gallery_name)
         return {"message": f"Gallery '{gallery_name}' created successfully"}
@@ -69,8 +83,9 @@ def create_gallery(gallery_name: str):
         raise HTTPException(status_code=400, detail="Gallery already exists")
 
 
-@app.post("/api/delete_gallery/{gallery_name}")
+@app.post("/api/galleries/{gallery_name}/delete")
 def delete_gallery(gallery_name: str):
+    """Delete a gallery."""
     try:
         database.delete_gallery(gallery_name)
         return {"message": f"Gallery '{gallery_name}' deleted successfully"}
@@ -78,11 +93,12 @@ def delete_gallery(gallery_name: str):
         raise HTTPException(status_code=404, detail="Gallery not found")
 
 
-@app.post("/api/rename_gallery/{gallery_name}")
-def rename_gallery(gallery_name: str, new_name: str):
+@app.post("/api/galleries/{gallery_name}/rename")
+def rename_gallery(gallery_name: str, data: GalleryRename):
+    """Rename a gallery."""
     try:
-        database.rename_gallery(gallery_name, new_name)
-        return {"message": f"Gallery renamed from '{gallery_name}' to '{new_name}' successfully"}
+        database.rename_gallery(gallery_name, data.new_name)
+        return {"message": f"Gallery renamed from '{gallery_name}' to '{data.new_name}' successfully"}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Gallery not found")
     except FileExistsError:
@@ -93,7 +109,7 @@ def rename_gallery(gallery_name: str, new_name: str):
 # Photo Management API 
 # ============================================================================
 
-@app.get("/api/get_photos_list/{gallery_name}")
+@app.get("/api/galleries/{gallery_name}/photos")
 def list_photos(gallery_name: str):
     """List all photos with metadata for a specific gallery."""
     try:
@@ -102,9 +118,9 @@ def list_photos(gallery_name: str):
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Gallery not found")
     
-@app.get("/api/get_photo/{gallery_name}/{style}/{filename}")
-def get_photo(gallery_name: str, style: str, filename: str):
-    """Get full path to a photo."""
+@app.get("/api/galleries/{gallery_name}/photos/{filename}")
+def get_photo(gallery_name: str, filename: str, style: str = "original"):
+    """Get a photo file. Style can be 'original' or 'frame'."""
     try:
         photo_path = database.get_photo_path(gallery_name, style, filename)
         if not photo_path.exists():
@@ -113,7 +129,16 @@ def get_photo(gallery_name: str, style: str, filename: str):
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Gallery or photo not found")
     
-@app.post("/api/upload_photo/{gallery_name}")
+@app.post("/api/galleries/{gallery_name}/photos/{filename}/delete")
+def delete_photo(gallery_name: str, filename: str):
+    """Delete a photo by filename."""
+    try:
+        database.delete_photo(filename, gallery_name)
+        return {"message": f"Photo '{filename}' deleted from gallery '{gallery_name}' successfully"}
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Photo not found")
+
+@app.post("/api/galleries/{gallery_name}/photos/upload")
 async def upload_photo(gallery_name: str, file: UploadFile):
     """Upload a photo to a specific gallery."""
     try:
@@ -139,7 +164,7 @@ build_dir = "frontend_build"
 @app.get("/{full_path:path}")
 async def serve_react_app(full_path: str):
     """Serve React SPA for all non-API routes"""
-    file_path = os.path.join(build_dir, full_path)
+    file_path = os.path.join("backend",build_dir, full_path)
 
     if os.path.exists(file_path) and full_path != "":
         return FileResponse(file_path)

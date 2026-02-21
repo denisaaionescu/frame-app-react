@@ -6,58 +6,42 @@ from io import BytesIO
 import numpy as np
 from . import database
 
-
-# Spectra 6 (ACeP) color palette - 6 colors
-# These are the exact RGB values supported by the display
-SPECTRA_6_PALETTE = [
-    (0, 0, 0),         # Black
-    (255, 255, 255),   # White
-    (0, 255, 0),       # Green
-    (0, 0, 255),       # Blue
-    (255, 0, 0),       # Red
-    (255, 255, 0),     # Yellow
-    (255, 128, 0),     # Orange
-]
-
-
-def dither_for_spectra6(input_image: Image.Image) -> Image.Image:
+def dither_for_spectra6(image_bytes: BytesIO) -> BytesIO:
     """
     Converts a pre-cropped 800x480 RGB image into the 6-color Spectra 6 palette 
     with extra saturation and contrast for e-ink.
     """
+    input_image = Image.open(image_bytes)
     
-    # 1. Ensure input is in RGB mode
     if input_image.mode != "RGB":
         input_image = input_image.convert("RGB")
 
-    # --- ENHANCEMENT PIPELINE ---
-    # Boost Contrast: Makes blacks blacker and colors stand out (1.3 = +30%)
     enhancer_con = ImageEnhance.Contrast(input_image)
-    input_image = enhancer_con.enhance(1.4) 
+    input_image = enhancer_con.enhance(1.4)
 
-    # Boost Color (Saturation): E-ink needs "loud" colors to register them well
     enhancer_col = ImageEnhance.Color(input_image)
-    input_image = enhancer_col.enhance(1.6) 
-    # ----------------------------
+    input_image = enhancer_col.enhance(1.6)
 
-    # 2. Define the official Spectra 6 palette colors (RGB)
     palette_data = [
-        0, 0, 0,          # Black
-        255, 255, 255,    # White
-        0, 255, 0,        # Green
-        0, 0, 255,        # Blue
-        255, 0, 0,        # Red
-        255, 255, 0       # Yellow
+        0, 0, 0,
+        255, 255, 255,
+        0, 255, 0,
+        0, 0, 255,
+        255, 0, 0,
+        255, 255, 0
     ]
     palette_data += [0] * (768 - len(palette_data))
     
     palette_image = Image.new('P', (1, 1))
     palette_image.putpalette(palette_data)
     
-    # 3. Apply Floyd-Steinberg dithering
     dithered_image = input_image.quantize(palette=palette_image, dither=Image.Dither.FLOYDSTEINBERG)
+    dithered_image = dithered_image.convert("RGB")
     
-    return dithered_image.convert("RGB")
+    output = BytesIO()
+    dithered_image.save(output, format='PNG')
+    output.seek(0)
+    return output
 
 
 def resize_to_display(
@@ -111,35 +95,23 @@ def resize_to_display(
 
 async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None:
     """Add photo to gallery and create different styles."""
+    if file.filename is None:
+        raise ValueError("Uploaded file must have a filename")
+    
+    file_contents = await file.read()
+    
     try:
-        # Save original photo
-        original_filename = file.filename
-        if original_filename is None:
-            raise ValueError("Uploaded file must have a filename")
-        
-        # Read file contents once into memory
-        file_contents = await file.read()
-        
-        # Resize to 800x480 FIRST (before saving original)
-        resized_bytes = resize_to_display(file_contents)
-        
-        # Save resized as original
-        resized_bytes.seek(0)  # Reset pointer
-        await database.add_photo(resized_bytes, gallery_name, style="original", filename=original_filename)
-        
-        # Create a new BytesIO from resized image for dithering
-        resized_bytes.seek(0)  # Reset pointer
-        # file_for_dithering = BytesIO(resized_bytes.read())
-        file_for_dithering = Image.open(resized_bytes)  # Open as PIL Image for dithering function
-        
-        # Save dithered version (synchronous operation with BytesIO)
-        # dithered_file = dither_photo_from_bytes(file_for_dithering)
-        dithered_file = dither_for_spectra6(file_for_dithering)
-        base_name = original_filename.rsplit('.', 1)[0] if '.' in original_filename else original_filename
-        dithered_filename = f"{base_name}.png"
-        dithered_bytes = BytesIO(dithered_file.tobytes())
-        dithered_file.save(dithered_bytes, format='PNG')
-        dithered_bytes.seek(0)
-        await database.add_photo(dithered_bytes, gallery_name, style="frame", filename=dithered_filename)
+        validation_image = Image.open(BytesIO(file_contents))
+        validation_image.verify()
     except Exception as e:
-        raise e
+        raise ValueError(f"Uploaded file is not a valid image: {str(e)}")
+    
+    base_name = file.filename.rsplit('.', 1)[0] if '.' in file.filename else file.filename
+    png_filename = f"{base_name}.png"
+    
+    original_bytes = resize_to_display(file_contents) #TODO - add crop coords from UI support 
+    database.add_photo(original_bytes, gallery_name, style="original", filename=png_filename)
+    
+    original_bytes.seek(0)
+    dithered_bytes = dither_for_spectra6(original_bytes)
+    database.add_photo(dithered_bytes, gallery_name, style="frame", filename=png_filename)
