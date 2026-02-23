@@ -115,3 +115,51 @@ async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None:
     original_bytes.seek(0)
     dithered_bytes = dither_for_spectra6(original_bytes)
     database.add_photo(dithered_bytes, gallery_name, style="frame", filename=png_filename)
+
+
+def convert_to_spectra6_bin(input_path, output_path):
+    """
+    Converts a PNG to a 4-bit packed binary file for Spectra 6.
+    Hardware indices: 0=Black, 1=White, 2=Green, 3=Blue, 4=(Gap/Red), 5=Yellow.
+    Note: Check your specific driver; usually 4 is skipped or maps to Red.
+    """
+    # 1. Load the dithered image (assumed 800x480)
+    img = Image.open(input_path).convert("RGB")
+    width, height = img.size
+    
+    # 2. Define the Palette to Hardware Index Map
+    # You must ensure your dithering logic uses these exact RGB values.
+    colors = [
+        (0, 0, 0),       # Index 0: Black
+        (255, 255, 255), # Index 1: White
+        (0, 255, 0),     # Index 2: Green
+        (0, 0, 255),     # Index 3: Blue
+        (255, 0, 0),     # Index 4: Red (The 'Gap' in some controllers)
+        (255, 255, 0)    # Index 5: Yellow
+    ]
+
+    def get_color_index(pixel):
+        try:
+            return colors.index(pixel)
+        except ValueError:
+            # Fallback for anti-aliasing artifacts
+            return 1 # Default to White
+
+    pixels = np.array(img).reshape(-1, 3)
+    packed_data = bytearray()
+
+    # 3. Pack 2 pixels per byte (4 bits each)
+    # Byte structure: [Pixel N (High 4 bits) | Pixel N+1 (Low 4 bits)]
+    for i in range(0, len(pixels), 2):
+        p1 = get_color_index(pixels[i])
+        p2 = get_color_index(pixels[i+1])
+        
+        # Shift p1 to the high nibble and OR with p2 in the low nibble
+        packed_byte = (p1 << 4) | (p2 & 0x0F)
+        packed_data.append(packed_byte)
+
+    # 4. Save the binary file
+    with open(output_path, "wb") as f:
+        f.write(packed_data)
+    
+    print(f"Success: {output_path} created ({len(packed_data)} bytes)")
