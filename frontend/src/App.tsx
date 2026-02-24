@@ -18,17 +18,17 @@ return(
     <img 
       src={yellowTulips}
       alt="Lalele Galbene" 
-      className="absolute left-1/2 -translate-x-[270px] top-4 w-[418px] z-10"
+      className="absolute left-1/2 -translate-x-[280px] top-4 w-[418px] z-10"
     />
     <img 
       src={pinkTulips}
       alt="Lalele Roz" 
-      className="absolute left-1/2 translate-x-[-80px] top-4 w-[418px] z-10"
+      className="absolute left-1/2 translate-x-[-90px] top-4 w-[418px] z-10"
     />
     <img 
       src={purpleTulips}
       alt="Lalele Mov" 
-      className="absolute left-1/2 -translate-x-1/2 top-14 w-[387px] z-20"
+      className="absolute left-1/2 -translate-x-[200px] top-14 w-[387px] z-20"
     />
   </div>
   <button className='absolute bottom-16 left-4 right-4 bg-[#E4ECC9] px-[20px] py-[20px] rounded-[40px] flex items-center justify-between border-[#6E4C2D] border-[1px] z-30' onClick={() => navigate('/frame')}>
