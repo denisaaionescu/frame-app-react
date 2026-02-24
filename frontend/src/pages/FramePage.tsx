@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import Button from "../components/Button";
+import TabNav from "../components/TabNav";
+
 function FramePage() {
   const [galleries, setGalleries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'frame' | 'gallery'>('frame');
 
   useEffect(() => {
     fetch("http://localhost:8000/api/galleries")
@@ -14,20 +15,7 @@ function FramePage() {
 
   return (
     <div className="min-h-screen px-4 py-8 flex flex-col items-center">
-      <div className="flex items-center justify-between w-full">
-        <div 
-          className={`flex items-center justify-center px-[5px] py-[5px] cursor-pointer ${activeTab === 'frame' ? 'border-b-[2px] rounded-[15px] border-[#322D28]' : ''}`}
-          onClick={() => setActiveTab('frame')}
-        >
-          <span className="text-[32px] text-black">Frame</span>
-        </div>
-        <div 
-          className={`flex items-center justify-center px-[5px] py-[5px] cursor-pointer ${activeTab === 'gallery' ? 'border-b-[2px] rounded-[15px] border-[#322D28]' : ''}`}
-          onClick={() => setActiveTab('gallery')}
-        >
-          <span className="text-[32px] text-black">Gallery</span>
-        </div>
-      </div>
+      <TabNav />
 
       <div className="flex-1 w-full mt-8">
         {loading ? (
