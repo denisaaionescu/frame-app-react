@@ -31,7 +31,7 @@ return(
       className="absolute left-1/2 -translate-x-[200px] top-14 w-[387px] z-20"
     />
   </div>
-  <button className='absolute bottom-16 left-4 right-4 bg-[#E4ECC9] px-[20px] py-[20px] rounded-[40px] flex items-center justify-between border-[#6E4C2D] border-[1px] z-30' onClick={() => navigate('/frame')}>
+  <button className='absolute bottom-16 left-4 right-4 bg-[#E4ECC9] px-[20px] py-[20px] rounded-[40px] flex items-center justify-between border-[#6E4C2D] border-[1px] z-30' onClick={() => navigate('/')}>
     <span>Get Started</span>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M13 5L20 12L13 19M5 5L12 12L5 19" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
