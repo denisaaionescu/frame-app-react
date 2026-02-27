@@ -10,8 +10,9 @@ from io import BytesIO
 
 load_dotenv()
 
-# Use /app/data in Docker, ./data in local dev
-DATA_DIR = Path(os.getenv("DATA_DIR", "/"))
+# Resolve DATA_DIR relative to project root
+PROJECT_ROOT = Path(__file__).parent.parent.parent  # Go up from backend/core/ to project root
+DATA_DIR = PROJECT_ROOT / os.getenv("DATA_DIR", "backend/data")
 PHOTOS_DIR = DATA_DIR / "photos"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 METADATA_FILE = DATA_DIR / "metadata.json"
