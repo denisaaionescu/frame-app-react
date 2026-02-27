@@ -3,4 +3,4 @@ uvicorn[standard]
 pillow
 python-multipart
 python-dotenv
-numpy
+adafruit-blinka
