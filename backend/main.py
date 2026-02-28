@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
             displayed_gallery= database.get_all_galleries()[0] if database.get_all_galleries() else "",
             displayed_style="original",
             displayed_image="img_-1",
-            timer_seconds=60,
+            timer_seconds=20,
             display_continuous_image=False
         ))
 

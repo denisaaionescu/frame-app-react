@@ -67,6 +67,8 @@ async def get_next_photo() -> bytes:
     next_photo_number = int(photo_number) + 1
     if next_photo_number >= len(database.list_photos_in_gallery(worker_state.settings.displayed_gallery)):
         next_photo_number = 0  # Loop back to first photo
+        worker_state.settings.displayed_image = f"img_{next_photo_number}"
+        database.save_settings(worker_state.settings)
     next_photo_filename = f"img_{next_photo_number}.bin"
 
     image_path = database.get_photo_path(worker_state.settings.displayed_gallery, "binary", next_photo_filename)
@@ -150,7 +152,7 @@ async def frame_worker(driver):
                     if next_photo:
                         print("Displaying image...")
                         await driver.show_image_data_async(next_photo)
-                        worker_state.settings.displayed_image = f"img_{int(worker_state.settings.displayed_image.rsplit('_', 1)[-1])}"
+                        worker_state.settings.displayed_image = f"img_{int(worker_state.settings.displayed_image.rsplit('_', 1)[-1])+1}"
                         database.save_settings(worker_state.settings)
                         print("Frame updated successfully")
 
