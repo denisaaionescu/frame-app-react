@@ -4,3 +4,4 @@ pillow
 python-multipart
 python-dotenv
 adafruit-blinka
+RPi.GPIO

@@ -2,11 +2,12 @@
 import json
 import os
 from pathlib import Path
-from typing import List, Dict, Any, Union, BinaryIO, Optional
+import shutil
+from typing import List, Any
 from datetime import datetime
 from dotenv import load_dotenv
-from fastapi import UploadFile
 from io import BytesIO
+from data_models.models import *
 
 load_dotenv()
 
@@ -36,29 +37,25 @@ def save_json(filepath: Path, data: Any) -> None:
         json.dump(data, f, indent=2)
 
 
-def get_settings() -> Dict[str, Any]:
+def get_settings() -> SettingsModel:
     """Get display settings."""
-    return load_json(SETTINGS_FILE, {
-        "rotation_interval": 300,  # seconds
-        "shuffle": False,
-        "current_photo_index": 0,
-        "auto_rotate": True
-    })
+    return SettingsModel(**load_json(SETTINGS_FILE, {}))
 
 
-def save_settings(settings: Dict[str, Any]) -> None:
+def save_settings(settings: SettingsModel) -> None:
     """Save display settings."""
-    save_json(SETTINGS_FILE, settings)
+    settings.displayed_image = settings.displayed_image.rsplit('.', 1)[0]
+    save_json(SETTINGS_FILE, settings.model_dump())
 
 
-def get_metadata() -> Dict[str, List[Dict]]:
+def get_metadata() -> MetadataModel:
     """Get photos metadata."""
-    return load_json(METADATA_FILE, {"photos": []})
+    return MetadataModel(**load_json(METADATA_FILE, {"photos": []}))
 
 
-def save_metadata(metadata: Dict[str, List[Dict]]) -> None:
+def save_metadata(metadata: MetadataModel) -> None:
     """Save photos metadata."""
-    save_json(METADATA_FILE, metadata)
+    save_json(METADATA_FILE, metadata.model_dump())
 
 
 def add_photo(file: BytesIO, gallery_name: str, style: str, filename: str) -> None:
@@ -75,30 +72,30 @@ def add_photo(file: BytesIO, gallery_name: str, style: str, filename: str) -> No
         buffer.write(file.read())
     
     metadata = get_metadata()
-    metadata["photos"].append({
-        "filename": filename,
-        "gallery": gallery_name,
-        "style": style,
-        "uploaded": datetime.now().isoformat()
-    })
+    metadata.photos.append(PhotoMetadataModel(
+        filename=filename,
+        gallery=gallery_name,
+        style=style,
+        uploaded=datetime.now().isoformat()
+    ))
     save_metadata(metadata)
 
 
 def delete_photo(filename: str, gallery_name: str) -> None:
     """Remove photo from gallery and metadata."""
     metadata = get_metadata()
-    photos_for_deletion = [p for p in metadata["photos"] if p["filename"] == filename and p["gallery"] == gallery_name]
+    photos_for_deletion = [p for p in metadata.photos if p.filename == filename and p.gallery == gallery_name]
     if not photos_for_deletion:
         raise FileNotFoundError("Photo not found in metadata")
     for photo in photos_for_deletion:
-        photo_path = get_photo_path(photo["gallery"], photo["style"], filename)
+        photo_path = get_photo_path(photo.gallery, photo.style, filename)
         if photo_path.exists():
             photo_path.unlink()  # Delete the file
         else:
             raise FileNotFoundError("Photo file not found for deletion")
     
     # Remove from metadata    
-    metadata["photos"] = [p for p in metadata["photos"] if not (p["filename"] == filename and p["gallery"] == gallery_name)]
+    metadata.photos = [p for p in metadata.photos if not (p.filename == filename and p.gallery == gallery_name)]
     save_metadata(metadata)
 
 
@@ -107,14 +104,14 @@ def get_photo_path(gallery_name: str, style: str, filename: str) -> Path:
     return PHOTOS_DIR / gallery_name / style / filename
 
 
-def list_photos_in_gallery(gallery_name: str) -> List[Dict[str, Any]]:
-    """List all photos with metadata for a specific gallery."""
+def list_photos_in_gallery(gallery_name: str, style: str = "original") -> List[PhotoMetadataModel]:
+    """List all photos with metadata for a specific gallery and style."""
     gallery_path = PHOTOS_DIR / gallery_name
     if not gallery_path.exists() or not gallery_path.is_dir():
         raise FileNotFoundError("Gallery not found")
     
-    photos = get_metadata()["photos"]
-    photos_in_gallery = [p for p in photos if p["gallery"] == gallery_name]
+    metadata = get_metadata()
+    photos_in_gallery = [p for p in metadata.photos if p.gallery == gallery_name and p.style == style]
     
     return photos_in_gallery
 
@@ -137,12 +134,7 @@ def delete_gallery(gallery_name: str) -> None:
     gallery_path = PHOTOS_DIR / gallery_name
     if not gallery_path.exists() or not gallery_path.is_dir():
         raise FileNotFoundError("Gallery not found")
-    for item in gallery_path.iterdir():
-        if item.is_file():
-            item.unlink()
-        elif item.is_dir():
-            delete_gallery(item.name)  # Recursive delete for subdirectories
-    gallery_path.rmdir()
+    shutil.rmtree(gallery_path)
 
 def rename_gallery(old_name: str, new_name: str) -> None:
     """Rename a gallery."""
