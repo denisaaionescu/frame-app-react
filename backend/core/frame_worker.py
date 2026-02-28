@@ -150,7 +150,7 @@ async def frame_worker(driver):
                     if next_photo:
                         print("Displaying image...")
                         await driver.show_image_data_async(next_photo)
-                        worker_state.settings.displayed_image = f"img_{int(worker_state.settings.displayed_image.rsplit('_', 1)[-1]) + 1}"
+                        worker_state.settings.displayed_image = f"img_{int(worker_state.settings.displayed_image.rsplit('_', 1)[-1])}"
                         database.save_settings(worker_state.settings)
                         print("Frame updated successfully")
 
