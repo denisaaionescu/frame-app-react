@@ -3,10 +3,12 @@
 @theme {
   --color-beige: #FAEDCD;
   --color-background: #F6EDE3;
+  --color-beige-button:#FFF3E8;
+  --color-background-gallery: #F6EDE3;
 }
 
 html, body, #root {
-  @apply bg-beige min-h-screen m-0 p-0;
+  @apply bg-beige min-h-screen h-full m-0 p-0;
 }
 
 @font-face {
