@@ -65,11 +65,16 @@ async def get_next_photo() -> bytes:
         image_processor.create_binary_style(worker_state.settings.displayed_gallery, worker_state.settings.displayed_style)
 
     photo_number = worker_state.settings.displayed_image.rsplit('_', 1)[-1]
-    next_photo_number = int(photo_number) + 1
+    if worker_state.settings.display_continuous_image:
+        next_photo_number = int(photo_number)
+    else:
+        next_photo_number = int(photo_number) + 1
     if next_photo_number >= len(database.list_photos_in_gallery(worker_state.settings.displayed_gallery, worker_state.settings.displayed_style)):
         next_photo_number = 0  # Loop back to first photo
-        worker_state.settings.displayed_image = f"img_{next_photo_number}"
-        database.save_settings(worker_state.settings)
+    
+    worker_state.settings.displayed_image = f"img_{next_photo_number}"
+    database.save_settings(worker_state.settings)
+    
     next_photo_filename = f"img_{next_photo_number}.bin"
     original_photo_filename = f"img_{next_photo_number}.png"
 
@@ -168,8 +173,8 @@ async def frame_worker(driver):
                     if next_photo:
                         print("Displaying image...")
                         await driver.show_image_data_async(next_photo)
-                        worker_state.settings.displayed_image = f"img_{int(worker_state.settings.displayed_image.rsplit('_', 1)[-1])+1}"
-                        database.save_settings(worker_state.settings)
+                        # worker_state.settings.displayed_image = f"img_{int(worker_state.settings.displayed_image.rsplit('_', 1)[-1])+1}"
+                        # database.save_settings(worker_state.settings)
                         print("Frame updated successfully")
 
                 except FileNotFoundError as e:
