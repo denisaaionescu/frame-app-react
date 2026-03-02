@@ -1,4 +1,5 @@
 """Simple JSON-based storage for photos metadata and settings."""
+
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,9 @@ from data_models.models import *
 load_dotenv()
 
 # Resolve DATA_DIR relative to project root
-PROJECT_ROOT = Path(__file__).parent.parent.parent  # Go up from backend/core/ to project root
+PROJECT_ROOT = Path(
+    __file__
+).parent.parent.parent  # Go up from backend/core/ to project root
 DATA_DIR = PROJECT_ROOT / os.getenv("DATA_DIR", "backend/data")
 PHOTOS_DIR = DATA_DIR / "photos"
 SETTINGS_FILE = DATA_DIR / "settings.json"
@@ -22,19 +25,21 @@ METADATA_FILE = DATA_DIR / "metadata.json"
 PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-
 def load_json(filepath: Path, default: Any) -> Any:
     """Load JSON file or return default if not exists."""
     if not filepath.exists():
         return default
-    with open(filepath, 'r') as f:
-        return json.load(f)
+    with open(filepath, "r", encoding="utf-8") as f:
+        content = f.read().strip()
+        if content == "":
+            return default
+        return json.loads(content)
 
 
 def save_json(filepath: Path, data: Any) -> None:
     """Save data to JSON file."""
-    with open(filepath, 'w') as f:
-        json.dump(data, f, indent=2)
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
 
 
 def get_settings() -> SettingsModel:
@@ -44,7 +49,7 @@ def get_settings() -> SettingsModel:
 
 def save_settings(settings: SettingsModel) -> None:
     """Save display settings."""
-    settings.displayed_image = settings.displayed_image.rsplit('.', 1)[0]
+    settings.displayed_image = settings.displayed_image.rsplit(".", 1)[0]
     save_json(SETTINGS_FILE, settings.model_dump())
 
 
@@ -63,28 +68,34 @@ def add_photo(file: BytesIO, gallery_name: str, style: str, filename: str) -> No
     gallery_path = PHOTOS_DIR / gallery_name
     if not gallery_path.exists() or not gallery_path.is_dir():
         raise FileNotFoundError("Gallery not found")
-    
+
     style_path = gallery_path / style
     style_path.mkdir(parents=True, exist_ok=True)
-    
+
     file_path = style_path / filename
     with open(file_path, "wb") as buffer:
         buffer.write(file.read())
-    
+
     metadata = get_metadata()
-    metadata.photos.append(PhotoMetadataModel(
-        filename=filename,
-        gallery=gallery_name,
-        style=style,
-        uploaded=datetime.now().isoformat()
-    ))
+    metadata.photos.append(
+        PhotoMetadataModel(
+            filename=filename,
+            gallery=gallery_name,
+            style=style,
+            uploaded=datetime.now().isoformat(),
+        )
+    )
     save_metadata(metadata)
 
 
 def delete_photo(filename: str, gallery_name: str) -> None:
     """Remove photo from gallery and metadata."""
     metadata = get_metadata()
-    photos_for_deletion = [p for p in metadata.photos if p.filename == filename and p.gallery == gallery_name]
+    photos_for_deletion = [
+        p
+        for p in metadata.photos
+        if p.filename == filename and p.gallery == gallery_name
+    ]
     if not photos_for_deletion:
         raise FileNotFoundError("Photo not found in metadata")
     for photo in photos_for_deletion:
@@ -93,9 +104,13 @@ def delete_photo(filename: str, gallery_name: str) -> None:
             photo_path.unlink()  # Delete the file
         else:
             raise FileNotFoundError("Photo file not found for deletion")
-    
-    # Remove from metadata    
-    metadata.photos = [p for p in metadata.photos if not (p.filename == filename and p.gallery == gallery_name)]
+
+    # Remove from metadata
+    metadata.photos = [
+        p
+        for p in metadata.photos
+        if not (p.filename == filename and p.gallery == gallery_name)
+    ]
     save_metadata(metadata)
 
 
@@ -104,15 +119,21 @@ def get_photo_path(gallery_name: str, style: str, filename: str) -> Path:
     return PHOTOS_DIR / gallery_name / style / filename
 
 
-def list_photos_in_gallery(gallery_name: str, style: str = "original") -> List[PhotoMetadataModel]:
+def list_photos_in_gallery(
+    gallery_name: str, style: str = "original"
+) -> List[PhotoMetadataModel]:
     """List all photos with metadata for a specific gallery and style."""
+    style = style if style != "" else "original"
+
     gallery_path = PHOTOS_DIR / gallery_name
     if not gallery_path.exists() or not gallery_path.is_dir():
         raise FileNotFoundError("Gallery not found")
-    
+
     metadata = get_metadata()
-    photos_in_gallery = [p for p in metadata.photos if p.gallery == gallery_name and p.style == style]
-    
+    photos_in_gallery = [
+        p for p in metadata.photos if p.gallery == gallery_name and p.style == style
+    ]
+
     return photos_in_gallery
 
 
@@ -122,6 +143,7 @@ def get_all_galleries() -> List[str]:
         raise FileNotFoundError("Photos directory not found")
     return [entry.name for entry in PHOTOS_DIR.iterdir() if entry.is_dir()]
 
+
 def create_gallery(gallery_name: str) -> None:
     """Create a new gallery."""
     gallery_path = PHOTOS_DIR / gallery_name
@@ -129,12 +151,14 @@ def create_gallery(gallery_name: str) -> None:
         raise FileExistsError("Gallery already exists")
     gallery_path.mkdir()
 
+
 def delete_gallery(gallery_name: str) -> None:
     """Delete a gallery and its contents."""
     gallery_path = PHOTOS_DIR / gallery_name
     if not gallery_path.exists() or not gallery_path.is_dir():
         raise FileNotFoundError("Gallery not found")
     shutil.rmtree(gallery_path)
+
 
 def rename_gallery(old_name: str, new_name: str) -> None:
     """Rename a gallery."""

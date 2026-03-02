@@ -94,15 +94,27 @@ def create_binary_style(gallery_name: str, style: str) -> None:
     
     photos = database.list_photos_in_gallery(gallery_name, style=style)
     for photo in photos:
-        original_path = database.get_photo_path(gallery_name, style, photo.filename)
-        with open(original_path, 'rb') as f:
-            image_data = f.read()
-        image = Image.open(BytesIO(image_data))
-        binary_data = get_image_data(image)
-        colors = binary_data[:, 1::2] + 16 * binary_data[:, ::2]
-        byte_seq = colors.tobytes()
-        binary_filename = f"{photo.filename.rsplit('.', 1)[0]}.bin"
-        database.add_photo(BytesIO(byte_seq), gallery_name, style="binary", filename=binary_filename)
+        create_binary_photo(gallery_name, style, photo.filename)
+        
+
+def create_binary_photo(gallery_name: str, style: str, filename: str) -> None:
+    """Create one binary image from a specific source-style image."""
+    if style == "binary":
+        raise ValueError("Cannot create binary photo from 'binary' source style")
+
+    original_path = database.get_photo_path(gallery_name, style, filename)
+    if not original_path.exists():
+        raise FileNotFoundError(f"Source image not found: {original_path}")
+
+    with open(original_path, 'rb') as f:
+        image_data = f.read()
+
+    image = Image.open(BytesIO(image_data))
+    binary_data = get_image_data(image)
+    colors = binary_data[:, 1::2] + 16 * binary_data[:, ::2]
+    byte_seq = colors.tobytes()
+    binary_filename = f"{filename.rsplit('.', 1)[0]}.bin"
+    database.add_photo(BytesIO(byte_seq), gallery_name, style="binary", filename=binary_filename)
         
 
 

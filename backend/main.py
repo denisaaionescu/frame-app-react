@@ -223,6 +223,45 @@ async def upload_photo(gallery_name: str, file: UploadFile):
         await frame_worker.set_worker_state("RUNNING")
 
 
+@app.get("/api/settings")
+async def get_settings():
+    """Get current display settings."""
+    try:
+        await frame_worker.set_worker_state("PAUSED")
+        settings = database.get_settings()
+        return settings
+    except FileNotFoundError as fe:
+        raise HTTPException(status_code=404, detail=f"Settings not found: {str(fe)}")
+    finally:
+        await frame_worker.set_worker_state("RUNNING")
+
+
+@app.post("/api/settings/update")
+async def update_settings(settings: SettingsModel):
+    """Update display settings."""
+    try:
+        await frame_worker.set_worker_state("PAUSED")
+        
+        previous_settings = frame_worker.worker_state.settings
+
+        if settings.displayed_image != previous_settings.displayed_image:
+            settings.displayed_image = settings.displayed_image.rsplit(".", 1)[0]
+
+        if ((settings.displayed_gallery != previous_settings.displayed_gallery) or 
+              (settings.displayed_style != previous_settings.displayed_style)):
+            settings.displayed_image = "img_-1" 
+
+        settings.timer_seconds = max(30, settings.timer_seconds)
+      
+        database.save_settings(settings)
+        return {"message": "Settings updated successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to update settings: {str(e)}")
+    finally:
+        await frame_worker.set_worker_state("RUNNING")
+
+
+
 # ============================================================================
 # Static File Serving & React SPA Catch-All
 # ============================================================================
