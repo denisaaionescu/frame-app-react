@@ -148,6 +148,12 @@ async def frame_worker(driver):
             remaining = await worker_state.tick()
             is_running = await worker_state.is_running()
             force_refresh = worker_state.refresh_event.is_set()
+            previous_timer_setting = worker_state.settings.timer_seconds
+            worker_state.settings = database.get_settings()  # Refresh settings to catch any changes
+
+            if previous_timer_setting != worker_state.settings.timer_seconds:
+                print(f"Timer setting changed from {previous_timer_setting} to {worker_state.settings.timer_seconds} seconds - resetting timer")
+                await worker_state.reset_timer(worker_state.settings.timer_seconds)
 
             if (remaining <= 0 or force_refresh) and is_running:
                 print("Timer expired - Updating Frame...")

@@ -237,7 +237,7 @@ async def get_settings():
 
 
 @app.post("/api/settings/update")
-async def update_settings(settings: SettingsModel):
+async def update_settings(settings: SettingsModel = database.get_settings()):
     """Update display settings."""
     try:
         await frame_worker.set_worker_state("PAUSED")
