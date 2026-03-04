@@ -1,5 +1,6 @@
 """Dithering & Spectra 6 logic."""
 import os
+from pathlib import Path
 from typing import Optional
 from fastapi import UploadFile
 from PIL import Image
@@ -78,8 +79,12 @@ async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None: #TO
     byte_seq = colors.tobytes()
 
     
-    png_filename = f"img_{len(database.list_photos_in_gallery(gallery_name))}.png"
-    binary_filename = f"{png_filename.rsplit('.', 1)[0]}.bin"
+    existing = database.list_photos_in_gallery(gallery_name, style="original")
+    next_index = max(
+        (int(Path(p.filename).stem.rsplit("_", 1)[-1]) for p in existing), default=-1
+    ) + 1
+    png_filename = f"img_{next_index}.png"
+    binary_filename = f"img_{next_index}.bin"
     
     database.add_photo(BytesIO(byte_seq), gallery_name, style="binary", filename=binary_filename)
 

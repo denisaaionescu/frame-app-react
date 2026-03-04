@@ -89,27 +89,33 @@ def add_photo(file: BytesIO, gallery_name: str, style: str, filename: str) -> No
 
 
 def delete_photo(filename: str, gallery_name: str) -> None:
-    """Remove photo from gallery and metadata."""
-    metadata = get_metadata()
-    photos_for_deletion = [
-        p
-        for p in metadata.photos
-        if p.filename == filename and p.gallery == gallery_name
-    ]
-    if not photos_for_deletion:
-        raise FileNotFoundError("Photo not found in metadata")
-    for photo in photos_for_deletion:
-        photo_path = get_photo_path(photo.gallery, photo.style, filename)
-        if photo_path.exists():
-            photo_path.unlink()  # Delete the file
-        else:
-            raise FileNotFoundError("Photo file not found for deletion")
+    """Remove photo from gallery and metadata.
 
-    # Remove from metadata
+    Deletes every file in the gallery whose stem matches the photo's stem,
+    across all style subdirectories and regardless of file extension
+    (e.g., .jpg, .bin, etc.).
+    """
+    metadata = get_metadata()
+    if not any(
+        p.filename == filename and p.gallery == gallery_name for p in metadata.photos
+    ):
+        raise FileNotFoundError("Photo not found in metadata")
+
+    stem = Path(filename).stem
+    gallery_path = PHOTOS_DIR / gallery_name
+    if not gallery_path.exists() or not gallery_path.is_dir():
+        raise FileNotFoundError("Gallery directory not found")
+
+    # Walk the entire gallery directory and delete any file whose stem matches
+    for file in gallery_path.rglob("*"):
+        if file.is_file() and file.stem == stem:
+            file.unlink()
+
+    # Remove all metadata entries for this photo across every style
     metadata.photos = [
         p
         for p in metadata.photos
-        if not (p.filename == filename and p.gallery == gallery_name)
+        if not (p.filename.rsplit(".", 1)[0] == filename.rsplit(".", 1)[0] and p.gallery == gallery_name)
     ]
     save_metadata(metadata)
 
@@ -134,7 +140,13 @@ def list_photos_in_gallery(
         p for p in metadata.photos if p.gallery == gallery_name and p.style == style
     ]
 
-    return photos_in_gallery
+    def _sort_key(photo: PhotoMetadataModel) -> int:
+        try:
+            return int(Path(photo.filename).stem.rsplit("_", 1)[-1])
+        except (ValueError, IndexError):
+            return -1
+
+    return sorted(photos_in_gallery, key=_sort_key)
 
 
 def get_all_galleries() -> List[str]:

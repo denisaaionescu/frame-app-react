@@ -3,7 +3,6 @@ Frame worker module - manages periodic display updates in the background.
 Uses asyncio for non-blocking operation alongside FastAPI.
 """
 import asyncio
-import json
 from pathlib import Path
 from core import database, image_processor
 
@@ -55,42 +54,69 @@ worker_state = WorkerState()
 
 async def get_next_photo() -> bytes:
     """
-    Get the next photo path to display.
+    Get the next photo to display, navigating by list-index so gaps from
+    deletions never cause a crash.
     """
     previous_settings = worker_state.settings
-    worker_state.settings = database.get_settings()  # Get current settings to determine which photo to load
+    worker_state.settings = database.get_settings()
 
     if (previous_settings.displayed_style != worker_state.settings.displayed_style
-        and worker_state.settings.displayed_style != "binary"):
-        image_processor.create_binary_style(worker_state.settings.displayed_gallery, worker_state.settings.displayed_style)
+            and worker_state.settings.displayed_style != "binary"):
+        image_processor.create_binary_style(
+            worker_state.settings.displayed_gallery,
+            worker_state.settings.displayed_style,
+        )
 
-    photo_number = worker_state.settings.displayed_image.rsplit('_', 1)[-1]
-    if worker_state.settings.display_continuous_image:
-        next_photo_number = int(photo_number)
+    photos = database.list_photos_in_gallery(
+        worker_state.settings.displayed_gallery,
+        worker_state.settings.displayed_style,
+    )
+    if not photos:
+        raise FileNotFoundError("No photos available in gallery")
+
+    # Find where we are in the sorted list; None if the photo was deleted
+    current_stem = worker_state.settings.displayed_image
+    current_index = next(
+        (i for i, p in enumerate(photos) if Path(p.filename).stem == current_stem),
+        None,
+    )
+
+    if worker_state.settings.display_continuous_image and current_index is not None:
+        next_index = current_index
     else:
-        next_photo_number = int(photo_number) + 1
-    if next_photo_number >= len(database.list_photos_in_gallery(worker_state.settings.displayed_gallery, worker_state.settings.displayed_style)):
-        next_photo_number = 0  # Loop back to first photo
-    
-    worker_state.settings.displayed_image = f"img_{next_photo_number}"
-    database.save_settings(worker_state.settings)
-    
-    next_photo_filename = f"img_{next_photo_number}.bin"
-    original_photo_filename = f"img_{next_photo_number}.png"
+        next_index = (current_index + 1) % len(photos) if current_index is not None else 0
 
-    image_path = database.get_photo_path(worker_state.settings.displayed_gallery, "binary", next_photo_filename)
-    original_path = database.get_photo_path(worker_state.settings.displayed_gallery, style=worker_state.settings.displayed_style, filename=original_photo_filename)
+    next_photo_meta = photos[next_index]
+    next_stem = Path(next_photo_meta.filename).stem
+    original_photo_filename = next_photo_meta.filename
+    next_photo_filename = next_stem + ".bin"
+
+    worker_state.settings.displayed_image = next_stem
+    database.save_settings(worker_state.settings)
+
+    image_path = database.get_photo_path(
+        worker_state.settings.displayed_gallery, "binary", next_photo_filename
+    )
+    original_path = database.get_photo_path(
+        worker_state.settings.displayed_gallery,
+        style=worker_state.settings.displayed_style,
+        filename=original_photo_filename,
+    )
 
     if not image_path.exists() and original_path.exists():
         try:
-            image_processor.create_binary_photo(worker_state.settings.displayed_gallery, worker_state.settings.displayed_style, original_photo_filename)
+            image_processor.create_binary_photo(
+                worker_state.settings.displayed_gallery,
+                worker_state.settings.displayed_style,
+                original_photo_filename,
+            )
         except Exception as e:
             print(f"Error creating binary photo: {e}")
             raise
 
     print(f"Attempting to load image: {image_path}")
     try:
-        with open(image_path, 'rb') as f:
+        with open(image_path, "rb") as f:
             image_bytes = f.read()
         print(f"Image loaded successfully: {image_path}")
     except FileNotFoundError:
