@@ -60,7 +60,7 @@ function GalleryPage() {
   }, []);
 
   return (
-    <div className="min-h-screen w-full px-4 py-8 flex flex-col items-start bg-background-gallery gap-6 justify-start">
+    <div className="min-h-screen w-full px-4 py-8 flex flex-col items-start bg-background-gallery gap-2 justify-start relative">
       <TabNav />
       <Button text="Add Gallery" color="var(--color-beige-button)" onClick={() => setShowCreate(true)} />
       
@@ -75,7 +75,7 @@ function GalleryPage() {
           {galleries.map((gallery, index) => (
             <div 
               key={gallery.name} 
-              className="absolute left-0 right-0 flex flex-col gap-2 cursor-pointer w-[372px] h-[210px] rounded-[15px] px-[9px] py-[23px] shadow-md mb-6"
+              className="absolute left-0 right-0 flex flex-col gap-2 cursor-pointer w-[372px] h-[210px] rounded-[15px] px-[9px] py-[23px] mb-6"
               style={{ top: `${index * 200}px`, zIndex: index, backgroundColor: cardColors[index % cardColors.length] }}
               onClick={() => navigate(`/gallery/${encodeURIComponent(gallery.name)}`)}
             >
