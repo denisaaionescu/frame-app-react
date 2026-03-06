@@ -169,6 +169,11 @@ def delete_gallery(gallery_name: str) -> None:
     gallery_path = PHOTOS_DIR / gallery_name
     if not gallery_path.exists() or not gallery_path.is_dir():
         raise FileNotFoundError("Gallery not found")
+    
+    metadata = get_metadata()
+    metadata.photos = [p for p in metadata.photos if p.gallery != gallery_name]
+    save_metadata(metadata)
+    
     shutil.rmtree(gallery_path)
 
 
