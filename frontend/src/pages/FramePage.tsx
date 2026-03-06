@@ -18,7 +18,6 @@ interface Settings {
   display_continuous_image: boolean;
 }
 
-// Gallery color mapping
 const galleryColors: Record<string, string> = {
   Family: "#F5E1E1",
   Deni: "#E4ECC9",

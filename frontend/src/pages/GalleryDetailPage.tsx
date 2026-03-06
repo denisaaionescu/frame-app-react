@@ -53,7 +53,6 @@ function GalleryDetailPage() {
                 alt={photo.filename}
                 className="w-full aspect-square object-cover rounded-[16px]"
               />
-              <p className="text-[#322D28] text-xs px-1 truncate">{photo.filename}</p>
             </div>
           ))}
         </div>
