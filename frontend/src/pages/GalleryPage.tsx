@@ -4,7 +4,9 @@ import Button from "../components/Button";
 import TabNav from "../components/TabNav";
 import { useBodyBackground } from "../hooks/useBodyBackground";
 import CreateGallery from "./CreateGallery";
-import Dots from "../assets/dots.png"
+import Dots from "../assets/dots.png";
+import { cardColors } from "../utils/galleryColors";
+
 interface Photo {
   filename: string;
   gallery: string;
@@ -16,14 +18,6 @@ interface GalleryWithPhotos {
   name: string;
   photos: Photo[];
 }
-const cardColors = [
-  "#E4ECC9", 
-  "#FFF3E8", 
-  "#F5E1F5", 
-  "#F5E1E1", 
-  "#D4E5F7", 
-  "#FCE4D6", 
-];
 
 function GalleryPage() {
   useBodyBackground("var(--color-background-gallery)");

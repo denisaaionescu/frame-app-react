@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import TabNav from "../components/TabNav";
 import { useBodyBackground } from "../hooks/useBodyBackground";
+import { getGalleryColor, getGalleryColorDark, defaultColor } from "../utils/galleryColors";
 
 interface Photo {
   filename: string;
@@ -18,28 +19,31 @@ interface Settings {
   display_continuous_image: boolean;
 }
 
-const galleryColors: Record<string, string> = {
-  Family: "#F5E1E1",
-  Deni: "#E4ECC9",
-  Test1: "#D4E5F7",
-};
-
-const defaultColor = "#F6EDE3";
-
 function FramePage() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [galleries, setGalleries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   const bgColor = settings?.displayed_gallery 
-    ? galleryColors[settings.displayed_gallery] || defaultColor 
+    ? getGalleryColor(settings.displayed_gallery, galleries)
+    : defaultColor;
+
+  const bgColorDark = settings?.displayed_gallery 
+    ? getGalleryColorDark(settings.displayed_gallery, galleries)
     : defaultColor;
 
   useBodyBackground(bgColor);
 
   useEffect(() => {
-    fetch("/api/settings")
+    fetch("/api/galleries")
+      .then((res) => res.json())
+      .then((data) => {
+        const galleryList = data?.galleries ?? [];
+        setGalleries(galleryList);
+        return fetch("/api/settings");
+      })
       .then((res) => res.json())
       .then((settingsData: Settings) => {
         setSettings(settingsData);
@@ -61,6 +65,9 @@ function FramePage() {
     ? photos.find(p => p.filename.startsWith(settings.displayed_image)) 
     : photos[0];
 
+
+  const galleryExists = settings?.displayed_gallery && galleries.includes(settings.displayed_gallery);
+
   return (
     <div className="min-h-screen px-4 py-8 flex flex-col" style={{ backgroundColor: bgColor }}>
       <TabNav />
@@ -70,7 +77,7 @@ function FramePage() {
           <div className="flex justify-center">
             <div className="animate-spin rounded-full h-8 w-8 border-4 border-beige border-t-black"></div>
           </div>
-        ) : !settings?.displayed_gallery ? (
+        ) : !galleryExists ? (
           <div className="flex flex-col items-center gap-4 mt-12">
             <p className="text-[#322D28] opacity-50">No gallery selected</p>
             <button 
@@ -84,7 +91,7 @@ function FramePage() {
           <div className="flex flex-col gap-6">
             <div>
               <h2 className="text-[22px] text-[#322D28] flex items-center gap-2">
-                {settings.displayed_gallery} 🪨
+                {settings.displayed_gallery} 
               </h2>
               <p className="text-[#322D28] text-sm opacity-70">{photos.length} photos</p>
             </div>
@@ -100,7 +107,7 @@ function FramePage() {
                 </div>
               )}
 
-              <div className="flex flex-col gap-3 w-[100px]">
+              <div className="flex flex-col gap-3 w-[100px] justify-evenly">
                 {displayedPhotos.slice(1, 3).map((photo) => (
                   <img
                     key={photo.filename}
@@ -112,17 +119,17 @@ function FramePage() {
                 <button 
                   onClick={() => navigate(`/gallery/${encodeURIComponent(settings.displayed_gallery)}`)}
                   className="w-full aspect-square rounded-[16px] flex items-center justify-center text-[#322D28]"
-                  style={{ backgroundColor: `${bgColor}dd` }}
+                  style={{ backgroundColor: bgColorDark }}
                 >
                   + Add
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 mt-4">
+            <div className="flex flex-col gap-3 mt-4 ">
               <h3 className="text-[18px] text-[#322D28]">Current image displayed</h3>
               {currentImage && (
-                <div className="relative">
+                <div className="relative flex items-center justify-center">
                   <img
                     src={`/api/galleries/${encodeURIComponent(settings.displayed_gallery)}/photos/${encodeURIComponent(currentImage.filename)}?style=original`}
                     alt={currentImage.filename}
