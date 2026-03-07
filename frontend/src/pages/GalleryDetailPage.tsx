@@ -17,6 +17,7 @@ function GalleryDetailPage() {
   const [galleries, setGalleries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -48,6 +49,25 @@ function GalleryDetailPage() {
       .finally(() => setUploading(false));
     
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleDelete = async (photo: Photo) => {
+    if (!name) return;
+    
+    try {
+      const res = await fetch(`/api/galleries/${encodeURIComponent(name)}/photos/${encodeURIComponent(photo.filename)}/delete`, {
+        method: "POST"
+      });
+      
+      if (res.ok) {
+        setPhotos(photos.filter(p => p.filename !== photo.filename));
+        setSelectedPhoto(null);
+      } else {
+        console.error("Failed to delete photo");
+      }
+    } catch (err) {
+      console.error("Failed to delete photo:", err);
+    }
   };
 
   const bgColor = name ? getGalleryColor(name, galleries) : defaultColor;
@@ -121,7 +141,11 @@ function GalleryDetailPage() {
         </div>
           <div className="grid grid-cols-2 gap-3">
           {photos.map(photo => (
-            <div key={photo.filename} className="flex flex-col gap-1">
+            <div 
+              key={photo.filename} 
+              className="flex flex-col gap-1 cursor-pointer"
+              onClick={() => setSelectedPhoto(photo)}
+            >
               <img
                 src={`/api/galleries/${encodeURIComponent(name!)}/photos/${encodeURIComponent(photo.filename)}?style=original`}
                 alt={photo.filename}
@@ -130,6 +154,40 @@ function GalleryDetailPage() {
             </div>
           ))}
         </div>
+        </div>
+      )}
+      {selectedPhoto && (
+        <div 
+          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+          onClick={() => setSelectedPhoto(null)}
+        >
+          <div 
+            className="relative max-w-lg w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button 
+              onClick={() => setSelectedPhoto(null)}
+              className="absolute -top-12 right-0 text-white p-2"
+            >
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                <path d="M18 6L6 18M6 6l12 12" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+              </svg>
+            </button>
+            
+            <img
+              src={`/api/galleries/${encodeURIComponent(name!)}/photos/${encodeURIComponent(selectedPhoto.filename)}?style=original`}
+              alt={selectedPhoto.filename}
+              className="w-full rounded-[20px] object-contain max-h-[70vh]"
+            />
+            <button 
+              onClick={() => handleDelete(selectedPhoto)}
+              className="absolute -bottom-14 left-1/2 -translate-x-1/2 bg-red-500 text-white p-3 rounded-full"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+          </div>
         </div>
       )}
     </div>
