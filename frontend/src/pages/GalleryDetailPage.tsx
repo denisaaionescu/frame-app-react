@@ -118,8 +118,6 @@ function GalleryDetailPage() {
         <div className="flex justify-center mt-12">
           <div className="animate-spin rounded-full h-8 w-8 border-4 border-beige border-t-[#322D28]" />
         </div>
-      ) : photos.length === 0 ? (
-        <p className="text-[#322D28] opacity-50 text-center mt-12">No photos yet</p>
       ) : (
         <div className="flex flex-col gap-6 ">
           <div className="flex justify-between items-center w-full ">
@@ -139,6 +137,10 @@ function GalleryDetailPage() {
           Add Photos
         </button>
         </div>
+        
+        {photos.length === 0 ? (
+          <p className="text-[#322D28] opacity-50 text-center mt-12">No photos yet</p>
+        ) : (
           <div className="grid grid-cols-2 gap-3">
           {photos.map(photo => (
             <div 
@@ -154,6 +156,7 @@ function GalleryDetailPage() {
             </div>
           ))}
         </div>
+        )}
         </div>
       )}
       {selectedPhoto && (
