@@ -155,7 +155,7 @@ function GalleryPage() {
                         key={photo.filename}
                         src={`/api/galleries/${encodeURIComponent(gallery.name)}/photos/${encodeURIComponent(photo.filename)}?style=original`}
                         alt={photo.filename}
-                        className="flex-1 min-w-0 aspect-square object-cover rounded-[12px]"
+                        className="w-[calc(25%-6px)] max-w-[80px] aspect-square object-cover rounded-[12px]"
                       />
                     ))}
                   </div>
