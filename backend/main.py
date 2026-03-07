@@ -251,7 +251,7 @@ async def update_settings(settings: SettingsModel = database.get_settings()):
               (settings.displayed_style != previous_settings.displayed_style)):
             settings.displayed_image = "img_-1" 
 
-        settings.timer_seconds = max(30, settings.timer_seconds)
+        settings.timer_seconds = max(10, settings.timer_seconds)
       
         database.save_settings(settings)
         return {"message": "Settings updated successfully"}
