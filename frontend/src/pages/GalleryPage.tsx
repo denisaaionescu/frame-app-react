@@ -149,13 +149,13 @@ function GalleryPage() {
                 <p className="text-[#322D28] text-sm opacity-70">{gallery.photos.length} photos</p>
 
                 {gallery.photos.length > 0 ? (
-                  <div className="flex w-full gap-2 mt-2">
+                  <div className="flex w-full gap-2 mt-2 overflow-hidden">
                     {gallery.photos.slice(0, 4).map((photo) => (
                       <img
                         key={photo.filename}
                         src={`/api/galleries/${encodeURIComponent(gallery.name)}/photos/${encodeURIComponent(photo.filename)}?style=original`}
                         alt={photo.filename}
-                        className="max-w-20 w-full aspect-square object-cover rounded-[12px]"
+                        className="flex-1 min-w-0 aspect-square object-cover rounded-[12px]"
                       />
                     ))}
                   </div>
