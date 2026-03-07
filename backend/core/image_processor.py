@@ -71,25 +71,18 @@ async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None: #TO
     except Exception as e:
         raise ValueError(f"Uploaded file is not a valid image: {str(e)}")
     
-    image = Image.open(BytesIO(file_contents))
-
-    image_data = get_image_data(image)
-
-    colors = image_data[:, 1::2] + 16 * image_data[:, ::2]
-    byte_seq = colors.tobytes()
-
-    
     existing = database.list_photos_in_gallery(gallery_name, style="original")
     next_index = max(
         (int(Path(p.filename).stem.rsplit("_", 1)[-1]) for p in existing), default=-1
     ) + 1
     png_filename = f"img_{next_index}.png"
-    binary_filename = f"img_{next_index}.bin"
     
-    database.add_photo(BytesIO(byte_seq), gallery_name, style="binary", filename=binary_filename)
+    # original_bytes = resize_to_display(file_contents) #TODO - add crop coords from UI support 
+    # original_bytes = resize_and_truncate(Image.open(BytesIO(file_contents)), target_size=(480, 800)).tobytes() #TODO - move to get_image_data and add palette conversion there, so we can reuse it for binary style creation
+    database.add_photo(BytesIO(file_contents), gallery_name, style="original", filename=png_filename)
+   
+    create_binary_photo(gallery_name, source_style="original", filename=png_filename)
 
-    original_bytes = resize_to_display(file_contents) #TODO - add crop coords from UI support 
-    database.add_photo(original_bytes, gallery_name, style="original", filename=png_filename)
 
 
 def create_binary_style(gallery_name: str, style: str) -> None:
@@ -102,12 +95,12 @@ def create_binary_style(gallery_name: str, style: str) -> None:
         create_binary_photo(gallery_name, style, photo.filename)
         
 
-def create_binary_photo(gallery_name: str, style: str, filename: str) -> None:
+def create_binary_photo(gallery_name: str, source_style: str, filename: str) -> None:
     """Create one binary image from a specific source-style image."""
-    if style == "binary":
+    if source_style == "binary":
         raise ValueError("Cannot create binary photo from 'binary' source style")
 
-    original_path = database.get_photo_path(gallery_name, style, filename)
+    original_path = database.get_photo_path(gallery_name, source_style, filename)
     if not original_path.exists():
         raise FileNotFoundError(f"Source image not found: {original_path}")
 
@@ -166,11 +159,11 @@ def resize_and_truncate(image, target_size=(800, 480)):
     return truncated_image
 
 
-def get_image_data(image: Image.Image):
+def get_image_data(image: Image.Image) -> np.ndarray:
     """Resize and convert an image to the 7-color palette and return the image data"""
 
     # image = image.resize((800, 480))
-    image = resize_and_truncate(image)
+    image = resize_and_truncate(image, target_size=(480, 800))
     palette_img = Image.new('P', (1, 1))
     palette_img.putpalette([col for p in palette for col in p] + [0] * (256 - len(palette)) * 3)
     # Convert the image to the custom palette

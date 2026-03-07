@@ -36,7 +36,7 @@ class WorkerState:
         async with self.lock:
             if self.seconds_remaining > 0:
                 self.seconds_remaining -= 1
-                print(f"Timer tick: {self.seconds_remaining} seconds remaining")
+                # print(f"Timer tick: {self.seconds_remaining} seconds remaining")
             return self.seconds_remaining
     
     async def reset_timer(self, seconds: int) -> None:
