@@ -190,7 +190,7 @@ async def get_photo(gallery_name: str, filename: str, style: str = "original"):
         photo_path = database.get_photo_path(gallery_name, style, filename)
         if not photo_path.exists():
             raise HTTPException(status_code=404, detail="Photo not found")
-        return FileResponse(photo_path)
+        return FileResponse(photo_path, headers={"Cache-Control": "no-cache"})
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Gallery or photo not found")
     finally:
