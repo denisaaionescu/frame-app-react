@@ -46,6 +46,7 @@ yarn-error.log*
 # Build outputs
 frontend/dist/
 frontend/build/
+backend/frontend_build/
 
 # Environment variables
 .env
