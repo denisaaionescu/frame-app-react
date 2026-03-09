@@ -153,7 +153,9 @@ def get_all_galleries() -> List[str]:
     """Get list of all galleries."""
     if not PHOTOS_DIR.exists():
         raise FileNotFoundError("Photos directory not found")
-    return [entry.name for entry in PHOTOS_DIR.iterdir() if entry.is_dir()]
+    galleries = [entry.name for entry in PHOTOS_DIR.iterdir() if entry.is_dir()]
+    galleries.sort()
+    return galleries
 
 
 def create_gallery(gallery_name: str) -> None:
