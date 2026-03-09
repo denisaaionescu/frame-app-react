@@ -2,12 +2,19 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useBodyBackground } from "../hooks/useBodyBackground";
 import { getGalleryColor, defaultColor } from "../utils/galleryColors";
+import CropModal, { type CropCoords } from "../components/CropModal";
 
 interface Photo {
   filename: string;
   gallery: string;
   style: string;
   uploaded: string;
+}
+
+interface PendingPhoto {
+  file: File;
+  previewUrl: string;
+  cropCoords?: CropCoords;
 }
 
 function GalleryDetailPage() {
@@ -19,26 +26,84 @@ function GalleryDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [cropIndex, setCropIndex] = useState<number | null>(null);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || !name) return;
     
+    const newPending: PendingPhoto[] = Array.from(files).map(file => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    
+    setPendingPhotos(newPending);
+    setCropIndex(0);
+    
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleCropConfirm = async (coords: CropCoords) => {
+    if (cropIndex === null) return;
+    
+    const updatedPending = [...pendingPhotos];
+    updatedPending[cropIndex] = { ...updatedPending[cropIndex], cropCoords: coords };
+    setPendingPhotos(updatedPending);
+    
+    if (cropIndex < pendingPhotos.length - 1) {
+      setCropIndex(cropIndex + 1);
+    } else {
+      setCropIndex(null);
+      await uploadPhotos(updatedPending);
+    }
+  };
+
+  const handleCropCancel = async () => {
+    if (cropIndex === null) return;
+    
+    if (cropIndex < pendingPhotos.length - 1) {
+      setCropIndex(cropIndex + 1);
+    } else {
+      setCropIndex(null);
+      await uploadPhotos(pendingPhotos);
+    }
+  };
+
+  const uploadPhotos = async (photosToUpload: PendingPhoto[]) => {
+    if (!name) return;
+    
     setUploading(true);
     
-    for (const file of Array.from(files)) {
+    for (const photo of photosToUpload) {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", photo.file);
+      
+      let url = `/api/galleries/${encodeURIComponent(name)}/photos/upload`;
+      if (photo.cropCoords) {
+        const params = new URLSearchParams({
+          crop_left: String(photo.cropCoords.left),
+          crop_top: String(photo.cropCoords.top),
+          crop_right: String(photo.cropCoords.right),
+          crop_bottom: String(photo.cropCoords.bottom),
+        });
+        url += `?${params}`;
+      }
       
       try {
-        await fetch(`/api/galleries/${encodeURIComponent(name)}/photos/upload`, {
+        await fetch(url, {
           method: "POST",
           body: formData
         });
       } catch (err) {
         console.error("Failed to upload photo:", err);
       }
+      
+      URL.revokeObjectURL(photo.previewUrl);
     }
+    
+    setPendingPhotos([]);
     
     fetch(`/api/galleries/${encodeURIComponent(name)}/photos`)
       .then(res => res.json())
@@ -47,8 +112,6 @@ function GalleryDetailPage() {
         setPhotos(photoList.filter((p: Photo) => p.style === "original"));
       })
       .finally(() => setUploading(false));
-    
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleDelete = async (photo: Photo) => {
@@ -109,7 +172,7 @@ function GalleryDetailPage() {
           type="file"
           accept="image/*"
           multiple
-          onChange={handleUpload}
+          onChange={handleFileSelect}
           className="hidden"
         />
       </div>
@@ -192,6 +255,14 @@ function GalleryDetailPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {cropIndex !== null && pendingPhotos[cropIndex] && (
+        <CropModal
+          imageUrl={pendingPhotos[cropIndex].previewUrl}
+          onConfirm={handleCropConfirm}
+          onCancel={handleCropCancel}
+        />
       )}
     </div>
   );
