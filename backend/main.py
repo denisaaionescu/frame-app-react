@@ -2,7 +2,7 @@
 
 import os
 import asyncio
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -211,12 +211,28 @@ async def delete_photo(gallery_name: str, filename: str):
 
 
 @app.post("/api/galleries/{gallery_name}/photos/upload")
-async def upload_photo(gallery_name: str, file: UploadFile):
-    """Upload a photo to a specific gallery."""
+async def upload_photo(
+    gallery_name: str,
+    file: UploadFile,
+    crop_left: int,
+    crop_top: int,
+    crop_right: int,
+    crop_bottom: int,
+):
+    """Upload a photo to a specific gallery.
+    
+    The multipart/form-data body must include:
+    - file: image binary
+    - crop_left, crop_top, crop_right, crop_bottom: integer pixel coordinates
+      in the natural (original) image coordinate space defining the crop region.
+    """
+    crop_coords = (crop_left, crop_top, crop_right, crop_bottom)
     try:
         await frame_worker.set_worker_state("PAUSED")
-        await image_processor.add_photo_to_gallery(gallery_name, file)
+        await image_processor.add_photo_to_gallery(gallery_name, file, crop_coords)
         return {"message": f"Photo '{file.filename}' uploaded to gallery '{gallery_name}' successfully"}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to upload photo: {str(e)}")
     finally:

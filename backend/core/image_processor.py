@@ -30,7 +30,11 @@ def resize_to_display(
     """
     # Open image from bytes
     image = Image.open(BytesIO(image_bytes))
-    
+
+    # Apply EXIF orientation before anything else so coordinates match what the frontend displays
+    from PIL import ImageOps
+    image = ImageOps.exif_transpose(image)
+
     # Convert to RGB if needed
     if image.mode not in ('RGB', 'L'):
         image = image.convert('RGB')
@@ -58,7 +62,7 @@ def resize_to_display(
     return output
 
 
-async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None: #TODO - move to database.py
+async def add_photo_to_gallery(gallery_name: str, file: UploadFile, crop_coords: tuple[int, int, int, int]) -> None: #TODO - move to database.py
     """Add photo to gallery and create different styles."""
     if file.filename is None:
         raise ValueError("Uploaded file must have a filename")
@@ -77,9 +81,8 @@ async def add_photo_to_gallery(gallery_name: str, file: UploadFile) -> None: #TO
     ) + 1
     png_filename = f"img_{next_index}.png"
     
-    # original_bytes = resize_to_display(file_contents) #TODO - add crop coords from UI support 
-    # original_bytes = resize_and_truncate(Image.open(BytesIO(file_contents)), target_size=(480, 800)).tobytes() #TODO - move to get_image_data and add palette conversion there, so we can reuse it for binary style creation
-    database.add_photo(BytesIO(file_contents), gallery_name, style="original", filename=png_filename)
+    processed = resize_to_display(file_contents, crop_coords=crop_coords)
+    database.add_photo(processed, gallery_name, style="original", filename=png_filename)
    
     create_binary_photo(gallery_name, source_style="original", filename=png_filename)
 
