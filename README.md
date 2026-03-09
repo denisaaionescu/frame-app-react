@@ -8,33 +8,6 @@ A self-hosted e-ink photo frame running on a Raspberry Pi 3B. Manage photo galle
 
 ---
 
-## Project Structure
-
-```
-eInkFrame/
-├── backend/
-│   ├── main.py               # FastAPI app, API routes, static file serving
-│   ├── requirements.txt
-│   ├── core/
-│   │   ├── database.py       # JSON-based photo/settings storage
-│   │   ├── image_processor.py# Resize, dither, Spectra 6 colour conversion
-│   │   └── frame_worker.py   # Background async worker (timer, display updates)
-│   ├── drivers/
-│   │   ├── display_interface.py  # Driver factory (SPI vs Mock)
-│   │   ├── spi_driver.py         # Real Pi/SPI driver
-│   │   └── mock_driver.py        # No-op driver for development
-│   ├── data_models/
-│   │   └── models.py
-│   ├── data/
-│   │   ├── settings.json
-│   │   ├── metadata.json
-│   │   └── photos/           # Gallery folders live here
-│   └── frontend_build/       # Output of `npm run build` (gitignored)
-└── frontend/                 # React source
-```
-
----
-
 ## Development (laptop / WSL)
 
 No Raspberry Pi or e-ink display required — the backend automatically uses a no-op mock driver when `RUNNING_ON_PI` is not set.
