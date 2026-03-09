@@ -284,9 +284,9 @@ async def update_settings(settings: SettingsModel = database.get_settings()):
 
 # Serve static assets efficiently (CSS, JS, images)
 # This should be placed BEFORE the catch-all route
-build_dir = "frontend_build"
-# if os.path.exists(build_dir): TODO
-#     app.mount("/assets", StaticFiles(directory=f"{build_dir}/assets"), name="assets")
+build_dir = os.path.join(os.path.dirname(__file__), "frontend_build")
+if os.path.exists(build_dir):
+    app.mount("/assets", StaticFiles(directory=f"{build_dir}/assets"), name="assets")
 
 
 # Catch-all route to serve React app and handle client-side routing
@@ -294,7 +294,7 @@ build_dir = "frontend_build"
 @app.get("/{full_path:path}")
 async def serve_react_app(full_path: str):
     """Serve React SPA for all non-API routes"""
-    file_path = os.path.join("backend",build_dir, full_path)
+    file_path = os.path.join(build_dir, full_path)
 
     if os.path.exists(file_path) and full_path != "":
         return FileResponse(file_path)

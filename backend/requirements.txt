@@ -2,6 +2,5 @@ fastapi[standard]
 uvicorn[standard]
 pillow
 python-multipart
-python-dotenv
 adafruit-blinka
 RPi.GPIO

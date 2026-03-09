@@ -6,11 +6,9 @@ from pathlib import Path
 import shutil
 from typing import List, Any
 from datetime import datetime
-from dotenv import load_dotenv
 from io import BytesIO
 from data_models.models import *
 
-load_dotenv()
 
 # Resolve DATA_DIR relative to project root
 PROJECT_ROOT = Path(
