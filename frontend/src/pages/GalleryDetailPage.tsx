@@ -161,7 +161,7 @@ function GalleryDetailPage() {
   return (
     <div className="min-h-screen w-full px-4 py-8 flex flex-col gap-6" style={{ backgroundColor: bgColor }}>
       <div className="flex items-center justify-between">
-        <button onClick={() => navigate("/gallery")}>
+        <button onClick={() => navigate(-1)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
             <path d="M15 19l-7-7 7-7" stroke="#322D28" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>

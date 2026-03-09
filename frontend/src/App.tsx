@@ -2,9 +2,11 @@ import yellowTulips from './assets/yellow-tulips.png';
 import pinkTulips from './assets/pink-tulips.png';
 import purpleTulips from './assets/purple-tulips.png';
 import { useNavigate } from 'react-router-dom';
+import { useBodyBackground } from './hooks/useBodyBackground';
 
 function App(){
 const navigate = useNavigate();
+useBodyBackground('#FAEDCD');
 
 return(
   <div className="bg-beige min-h-screen px-4 py-8 flex flex-col items-center relative">
