@@ -15,7 +15,7 @@ interface CropModalProps {
   onCancel: () => void;
 }
 
-const ASPECT_RATIO = 800 / 480;
+const ASPECT_RATIO = 480 / 800;
 
 function CropModal({ imageUrl, onConfirm, onCancel }: CropModalProps) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
