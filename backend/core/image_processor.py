@@ -135,38 +135,46 @@ palette = [
 
 
 def resize_and_truncate(image, target_size=(800, 480)):
-    """Resize the image to fit the target size and truncate symmetrically"""
-    # Calculate the aspect ratio
+    """Resize the image to fit within the target size, preserving aspect ratio with white letterboxing."""
     aspect_ratio = image.width / image.height
     target_aspect_ratio = target_size[0] / target_size[1]
 
-    # Resize the image proportionally
     if aspect_ratio > target_aspect_ratio:
-        # Resize by height and then truncate the width symmetrically
-        resized_image = image.resize((int(target_size[1] * aspect_ratio), target_size[1]), Image.Resampling.LANCZOS)
-        left_margin = (resized_image.width - target_size[0]) // 2
-        right_margin = (resized_image.width - target_size[0] + 1) // 2
-        top_margin = 0
-        bottom_margin = 0
-
+        # Wider than target: fit by width
+        new_width = target_size[0]
+        new_height = int(target_size[0] / aspect_ratio)
     else:
-        # Resize by width and then truncate the height symmetrically
-        resized_image = image.resize((target_size[0], int(target_size[0] / aspect_ratio)), Image.Resampling.LANCZOS)
-        left_margin = 0
-        right_margin = 0
-        top_margin = (resized_image.height - target_size[1]) // 2
-        bottom_margin = (resized_image.height - target_size[1] + 1) // 2
+        # Taller than target: fit by height
+        new_width = int(target_size[1] * aspect_ratio)
+        new_height = target_size[1]
 
-    # Truncate symmetrically from both sides to fit the target size
-    truncated_image = resized_image.crop((left_margin, top_margin, resized_image.width - right_margin, resized_image.height - bottom_margin))
-    return truncated_image
+    resized_image = image.resize((new_width, new_height), Image.Resampling.LANCZOS)
+
+    # Center on a white canvas of the target size
+    result = Image.new('RGB', target_size, (255, 255, 255))
+    paste_x = (target_size[0] - new_width) // 2
+    paste_y = (target_size[1] - new_height) // 2
+    result.paste(resized_image.convert('RGB'), (paste_x, paste_y))
+    return result
 
 
-def get_image_data(image: Image.Image) -> np.ndarray:
-    """Resize and convert an image to the 7-color palette and return the image data"""
+def get_image_data(image: Image.Image, target_size: tuple[int, int] = (800, 480)) -> np.ndarray:
+    """Convert an image to the 7-color palette and return the image data.
+    
+    The image is expected to already fit within target_size. It is centered on a
+    white canvas of exactly target_size before palette quantization.
+    """
+    # Ensure image fits within target (no-op if already correctly sized)
+    image = image.convert('RGB')
+    image.thumbnail(target_size, Image.Resampling.LANCZOS)
 
-    # image = image.resize((800, 480))
-    image = resize_and_truncate(image, target_size=(480, 800))
+    # Center on exact target canvas with white background
+    canvas = Image.new('RGB', target_size, (255, 255, 255))
+    paste_x = (target_size[0] - image.width) // 2
+    paste_y = (target_size[1] - image.height) // 2
+    canvas.paste(image, (paste_x, paste_y))
+    image = canvas
+
     palette_img = Image.new('P', (1, 1))
     palette_img.putpalette([col for p in palette for col in p] + [0] * (256 - len(palette)) * 3)
     # Convert the image to the custom palette
