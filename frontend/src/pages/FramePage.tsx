@@ -19,6 +19,15 @@ interface Settings {
   display_continuous_image: boolean;
 }
 
+const TIMER_PRESETS = [
+  { label: "30s", seconds: 30 },
+  { label: "1m", seconds: 60 },
+  { label: "5m", seconds: 300 },
+  { label: "10m", seconds: 600 },
+  { label: "30m", seconds: 1800 },
+  { label: "1h", seconds: 3600 },
+];
+
 function FramePage() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -26,6 +35,11 @@ function FramePage() {
   const [galleries, setGalleries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [showTimerPanel, setShowTimerPanel] = useState(false);
+  const [localTimer, setLocalTimer] = useState<number>(300);
+  const [localContinuous, setLocalContinuous] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const bgColor = settings?.displayed_gallery
     ? getGalleryColor(settings.displayed_gallery, galleries)
@@ -48,6 +62,8 @@ function FramePage() {
       .then((res) => res.json())
       .then((settingsData: Settings) => {
         setSettings(settingsData);
+        setLocalTimer(settingsData.timer_seconds ?? 300);
+        setLocalContinuous(settingsData.display_continuous_image ?? false);
         if (settingsData.displayed_gallery) {
           return fetch(`/api/galleries/${encodeURIComponent(settingsData.displayed_gallery)}/photos`)
             .then((res) => res.json())
@@ -60,6 +76,31 @@ function FramePage() {
       .catch((err) => console.error("Failed to fetch data:", err))
       .finally(() => setLoading(false));
   }, []);
+
+  const saveTimerSettings = async () => {
+    setSaving(true);
+    try {
+      await fetch("/api/settings/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...settings,
+          timer_seconds: localTimer,
+          display_continuous_image: localContinuous,
+        }),
+      });
+      setSettings((prev) => prev ? { ...prev, timer_seconds: localTimer, display_continuous_image: localContinuous } : prev);
+      setSaved(true);
+      setTimeout(() => {
+        setSaved(false);
+        setShowTimerPanel(false);
+      }, 1200);
+    } catch (err) {
+      console.error("Failed to save settings:", err);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const displayedPhotos = photos.slice(0, 3);
   const currentImage = settings?.displayed_image
@@ -130,8 +171,62 @@ function FramePage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 mt-4 ">
-              <h3 className="text-[18px] text-[#322D28]">Current image displayed</h3>
+            <div className="flex flex-col gap-3 mt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[18px] text-[#322D28]">Current image displayed</h3>
+                <button
+                  onClick={() => setShowTimerPanel((v) => !v)}
+                  className="px-3 py-1 rounded-full text-sm text-[#322D28] border border-[#322D28]/40"
+                  style={{ backgroundColor: bgColorDark }}
+                >
+                  Set timer
+                </button>
+              </div>
+
+              {showTimerPanel && (
+                <div className="rounded-[16px] p-4 flex flex-col gap-4 border border-[#322D28]/15" style={{ backgroundColor: bgColorDark }}>
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm text-[#322D28] font-medium">Photo duration</p>
+                    <div className="flex flex-wrap gap-2">
+                      {TIMER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.seconds}
+                          onClick={() => setLocalTimer(preset.seconds)}
+                          className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                            localTimer === preset.seconds
+                              ? "bg-[#322D28] text-white border-[#322D28]"
+                              : "text-[#322D28] border-[#322D28]/40 bg-transparent"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-[#322D28]">Always display this image</p>
+                    <button
+                      onClick={() => setLocalContinuous((v) => !v)}
+                      className={`relative w-11 h-6 rounded-full transition-colors ${localContinuous ? "bg-[#322D28]" : "bg-[#322D28]/25"}`}
+                    >
+                      <span
+                        className={`absolute top-1 left-0 w-4 h-4 rounded-full bg-white transition-transform ${localContinuous ? "translate-x-6" : "translate-x-1"}`}
+                      />
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={saveTimerSettings}
+                    disabled={saving || saved}
+                    className="w-full py-2 rounded-full text-sm font-medium transition-colors"
+                    style={{ backgroundColor: saved ? "#6aaa6a" : "#322D28", color: "white", opacity: saving ? 0.7 : 1 }}
+                  >
+                    {saved ? "Saved!" : saving ? "Saving..." : "Save"}
+                  </button>
+                </div>
+              )}
+
               {currentImage && (
                 <div className="relative flex items-center justify-center cursor-pointer" onClick={() => setSelectedPhoto(currentImage)}>
                   <img
