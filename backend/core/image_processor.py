@@ -3,41 +3,42 @@ import os
 from pathlib import Path
 from typing import Optional
 from fastapi import UploadFile
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageOps
 from io import BytesIO
 import numpy as np
 from . import database
 
+# Saturation multiplier applied before palette quantization.
+# 1.0 = no change, 1.5 = 50% more saturated, 2.0 = double saturation.
+SATURATION_FACTOR = 1.5
+CONTRAST_FACTOR = 1.2  # Optional contrast boost for better dithering results
+
 
 def resize_to_display(
-    image_bytes: bytes, 
-    target_width: int = 480, 
+    image_bytes: bytes,
+    target_width: int = 480,
     target_height: int = 800,
     crop_coords: Optional[tuple[int, int, int, int]] = None
 ) -> BytesIO:
     """
-    Resize image to fit within display dimensions, with optional precise cropping.
-    
+    Crop and resize image to fit within display dimensions (portrait: 480x800).
+
     Args:
         image_bytes: Raw image bytes
-        target_width: Target width (default 800)
-        target_height: Target height (default 480)
+        target_width: Target width (default 480)
+        target_height: Target height (default 800)
         crop_coords: Optional tuple (left, top, right, bottom) for precise cropping before resize.
                     Example: (100, 50, 500, 400) crops from (100,50) to (500,400)
-    
+
     Returns:
         BytesIO object containing resized PNG image
     """
-    # Open image from bytes
     image = Image.open(BytesIO(image_bytes))
 
     # Apply EXIF orientation before anything else so coordinates match what the frontend displays
-    from PIL import ImageOps
     image = ImageOps.exif_transpose(image)
 
-    # Convert to RGB if needed
-    if image.mode not in ('RGB', 'L'):
-        image = image.convert('RGB')
+    image = image.convert('RGB')
     
     # Apply precise crop if coordinates provided
     if crop_coords is not None:
@@ -119,10 +120,6 @@ def create_binary_photo(gallery_name: str, source_style: str, filename: str) -> 
         
 
 
-################################################################
-#Varianta github
-################################################################
-
 # 6-color palette for GDEP073E01 Spectra E6 display
 palette = [
     (0, 0, 0),       # Black
@@ -134,33 +131,9 @@ palette = [
 ]
 
 
-def resize_and_truncate(image, target_size=(800, 480)):
-    """Resize the image to fit within the target size, preserving aspect ratio with white letterboxing."""
-    aspect_ratio = image.width / image.height
-    target_aspect_ratio = target_size[0] / target_size[1]
-
-    if aspect_ratio > target_aspect_ratio:
-        # Wider than target: fit by width
-        new_width = target_size[0]
-        new_height = int(target_size[0] / aspect_ratio)
-    else:
-        # Taller than target: fit by height
-        new_width = int(target_size[1] * aspect_ratio)
-        new_height = target_size[1]
-
-    resized_image = image.resize((new_width, new_height), Image.Resampling.LANCZOS)
-
-    # Center on a white canvas of the target size
-    result = Image.new('RGB', target_size, (255, 255, 255))
-    paste_x = (target_size[0] - new_width) // 2
-    paste_y = (target_size[1] - new_height) // 2
-    result.paste(resized_image.convert('RGB'), (paste_x, paste_y))
-    return result
-
-
 def get_image_data(image: Image.Image, target_size: tuple[int, int] = (480, 800)) -> np.ndarray:
     """Convert a portrait image to the 6-color palette and return display-ready data.
-    
+
     The image is padded to target_size (portrait: 480x800), then rotated 90° CW
     so the resulting array is 800x480 matching the display's native scan order.
     """
@@ -173,13 +146,16 @@ def get_image_data(image: Image.Image, target_size: tuple[int, int] = (480, 800)
     paste_y = (target_size[1] - image.height) // 2
     canvas.paste(image, (paste_x, paste_y))
 
+    # Boost saturation to compensate for the limited 6-color palette
+    canvas = ImageEnhance.Color(canvas).enhance(SATURATION_FACTOR)
+    canvas = ImageEnhance.Contrast(canvas).enhance(CONTRAST_FACTOR)  # Optional: boost contrast for better dithering results
+
     # Rotate 90° CW so 480x800 portrait becomes 800x480 for the display hardware
     image = canvas.transpose(Image.Transpose.ROTATE_270)
 
     palette_img = Image.new('P', (1, 1))
     palette_img.putpalette([col for p in palette for col in p] + [0] * (256 - len(palette)) * 3)
-    # Convert the image to the custom palette
-    image = image.convert('RGB').quantize(palette=palette_img)
+    image = image.quantize(palette=palette_img, dither=Image.Dither.FLOYDSTEINBERG)
     image_data = np.array(image)
     # Number 4 is not used in Spectra, blue and green are 5 and 6
     image_data = np.where(image_data < 4, image_data, image_data + 1)

@@ -176,7 +176,8 @@ async def frame_worker(driver):
 
     while True:
         try:
-            remaining = await worker_state.tick()
+            if not worker_state.settings.display_continuous_image:
+                remaining = await worker_state.tick()
             is_running = await worker_state.is_running()
             force_refresh = worker_state.refresh_event.is_set()
             previous_timer_setting = worker_state.settings.timer_seconds
