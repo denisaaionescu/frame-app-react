@@ -11,8 +11,8 @@ from . import database
 
 def resize_to_display(
     image_bytes: bytes, 
-    target_width: int = 800, 
-    target_height: int = 480,
+    target_width: int = 480, 
+    target_height: int = 800,
     crop_coords: Optional[tuple[int, int, int, int]] = None
 ) -> BytesIO:
     """
@@ -158,22 +158,23 @@ def resize_and_truncate(image, target_size=(800, 480)):
     return result
 
 
-def get_image_data(image: Image.Image, target_size: tuple[int, int] = (800, 480)) -> np.ndarray:
-    """Convert an image to the 7-color palette and return the image data.
+def get_image_data(image: Image.Image, target_size: tuple[int, int] = (480, 800)) -> np.ndarray:
+    """Convert a portrait image to the 6-color palette and return display-ready data.
     
-    The image is expected to already fit within target_size. It is centered on a
-    white canvas of exactly target_size before palette quantization.
+    The image is padded to target_size (portrait: 480x800), then rotated 90° CW
+    so the resulting array is 800x480 matching the display's native scan order.
     """
-    # Ensure image fits within target (no-op if already correctly sized)
     image = image.convert('RGB')
     image.thumbnail(target_size, Image.Resampling.LANCZOS)
 
-    # Center on exact target canvas with white background
+    # Center on portrait canvas with white background
     canvas = Image.new('RGB', target_size, (255, 255, 255))
     paste_x = (target_size[0] - image.width) // 2
     paste_y = (target_size[1] - image.height) // 2
     canvas.paste(image, (paste_x, paste_y))
-    image = canvas
+
+    # Rotate 90° CW so 480x800 portrait becomes 800x480 for the display hardware
+    image = canvas.transpose(Image.Transpose.ROTATE_270)
 
     palette_img = Image.new('P', (1, 1))
     palette_img.putpalette([col for p in palette for col in p] + [0] * (256 - len(palette)) * 3)
