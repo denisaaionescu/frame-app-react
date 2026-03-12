@@ -90,6 +90,17 @@ Verify SPI is active:
 ls /dev/spidev*   # Should show /dev/spidev0.0
 ```
 
+**Fix GPIO memory device permissions:**
+```bash
+echo 'SUBSYSTEM=="bcm2835-gpiomem", KERNEL=="gpiomem", GROUP="gpio", MODE="0660"' | sudo tee /etc/udev/rules.d/99-gpiomem.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Verify permissions:
+```bash
+ls -l /dev/gpiomem   # Should show: crw-rw---- root gpio
+```
+
 ### 2. Build the frontend
 
 On your development machine:
@@ -106,7 +117,7 @@ npm run build
 SSH into the Pi and clone the repo:
 
 ```bash
-ssh ubuntu@rpi.local
+ssh raoul@rpi.local
 git clone https://github.com/your-username/eInkFrame.git ~/eInkFrame
 ```
 
@@ -129,10 +140,11 @@ Description=eInk Frame
 After=network.target
 
 [Service]
-User=ubuntu
-WorkingDirectory=/home/ubuntu/eInkFrame/backend
+User=raoul
+WorkingDirectory=/home/raoul/eInkFrame/backend
 Environment=RUNNING_ON_PI=true
-ExecStart=/home/ubuntu/eInkFrame/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
+ExecStartPre=+/bin/bash -c 'chown root:gpio /dev/gpiomem; chmod g+rw /dev/gpiomem'
+ExecStart=/home/raoul/eInkFrame/backend/.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8000
 Restart=on-failure
 RestartSec=5
 
@@ -169,7 +181,7 @@ cd frontend && npm run build
 git add ../backend/frontend_build && git commit -m "rebuild frontend" && git push
 
 # 2. Pull on the Pi and restart
-ssh ubuntu@rpi.local 'cd ~/eInkFrame && git pull && sudo systemctl restart einkframe'
+ssh raoul@rpi.local 'cd ~/eInkFrame && git pull && sudo systemctl restart einkframe'
 ```
 
 ---
@@ -194,3 +206,95 @@ Settings are persisted in `backend/data/settings.json` and managed through the U
 |---|---|---|
 | `RUNNING_ON_PI` | `false` | Set to `true` on the Pi to use the real SPI driver |
 | `DATA_DIR` | `backend/data` | Path (relative to project root) for photos and JSON storage |
+
+---
+
+## Troubleshooting
+
+### Service fails after reboot with GPIO permission errors
+
+If the service fails to start after reboot with errors like `RuntimeError: No access to /dev/mem`, follow these steps:
+
+1. Check `/dev/gpiomem` permissions:
+```bash
+ls -l /dev/gpiomem
+```
+
+Expected: `crw-rw---- 1 root gpio`. If showing `crw------- 1 root root`, permissions are wrong.
+
+2. Verify the udev rule was created:
+```bash
+cat /etc/udev/rules.d/99-gpiomem.rules
+```
+
+Should contain: `SUBSYSTEM=="bcm2835-gpiomem", KERNEL=="gpiomem", GROUP="gpio", MODE="0660"`
+
+3. Reload and trigger udev rules:
+```bash
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+ls -l /dev/gpiomem   # Verify it now shows root:gpio ownership
+```
+
+4. Restart the service:
+```bash
+sudo systemctl restart einkframe
+```
+
+### Service fails with `status=217/USER`
+
+The user configured in the service file (User=raoul) does not exist. Check:
+```bash
+id raoul
+```
+
+If the user doesn't exist or the username in the service is wrong, update `/etc/systemd/system/einkframe.service` with the correct username and run:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart einkframe
+```
+
+### Service fails with `status=203/EXEC`
+
+The ExecStart command path is wrong or the executable doesn't exist. Verify:
+```bash
+ls -l /home/raoul/eInkFrame/backend/.venv/bin/python
+ls -l /home/raoul/eInkFrame/backend/.venv/bin/uvicorn
+```
+
+Update the path in `/etc/systemd/system/einkframe.service` if needed, then:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart einkframe
+```
+
+### Debugging commands
+
+Live logs:
+```bash
+journalctl -u einkframe -f
+```
+
+Last 50 log lines:
+```bash
+journalctl -u einkframe -n 50 --no-pager
+```
+
+Service details:
+```bash
+systemctl status einkframe
+sys systemctl cat einkframe
+```
+
+Check if the app is listening:
+```bash
+ss -ltnp | grep 8000
+curl -I http://127.0.0.1:8000
+```
+
+Permissions sanity check:
+```bash
+groups
+ls -l /dev/gpiomem
+ls /dev/spidev*
+```
